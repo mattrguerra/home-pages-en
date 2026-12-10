@@ -83,11 +83,10 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
       const greeting = greetingForHour(now.getHours());
       const line = left.createDiv({ cls: "hp-hero-greeting" });
       setIcon(line.createSpan({ cls: "hp-hero-greeting-icon" }), greetingIcon(greeting));
-      line.createSpan({ text: greeting });
-      if (config.name.trim()) {
-        line.createSpan({ text: ", " });
-        line.createSpan({ cls: "hp-hero-name", text: config.name.trim() });
-      }
+      // The comma rides on the greeting span: the line is a flex row with a gap, so a separate ", " span left a space before the comma.
+      const name = config.name.trim();
+      line.createSpan({ text: name ? `${greeting},` : greeting });
+      if (name) line.createSpan({ cls: "hp-hero-name", text: name });
     }
     if (config.showMeta) {
       const meta = left.createDiv({ cls: "hp-hero-meta" });
