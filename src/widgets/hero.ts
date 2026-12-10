@@ -1,7 +1,7 @@
 import { Setting, TFile, setIcon } from "obsidian";
-import { clockLabel, dateLabel, daysBetweenToday, greetingForHour, greetingIcon, isIsoDate } from "../utils/date";
+import { clockParts, dateLabel, daysBetweenToday, greetingForHour, greetingIcon, isIsoDate } from "../utils/date";
 import { earliestVaultDay, getTagCount } from "../utils/vault";
-import { WeatherQuery, WeatherSource, fetchWeather, isWeatherSource, searchWeatherLocations } from "../utils/weather";
+import { WeatherQuery, WeatherSource, WeatherUnits, fetchWeather, isWeatherSource, searchWeatherLocations } from "../utils/weather";
 import { addDateSetting, addPathSetting, addSectionHeading } from "../ui/settingHelpers";
 import { WidgetDefinition, WidgetSettingsContext, normalizeWith } from "./types";
 
@@ -18,6 +18,10 @@ export interface HeroConfig extends Record<string, unknown> {
   showMeta: boolean;
   showClock: boolean;
   showSeconds: boolean;
+  /** 24-hour clock; off means 12-hour with AM/PM. */
+  clock24: boolean;
+  /** Temperature units for the weather. */
+  units: WeatherUnits;
   showWeather: boolean;
   showVaultAge: boolean;
   showCountdown: boolean;
@@ -39,6 +43,8 @@ const DEFAULTS: HeroConfig = {
   showMeta: true,
   showClock: true,
   showSeconds: false,
+  clock24: false,
+  units: "imperial",
   showWeather: true,
   showVaultAge: true,
   showCountdown: true,
@@ -60,6 +66,8 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
     const config = normalizeWith(DEFAULTS, raw);
     config.countdownMode = config.countdownMode === "since" ? "since" : "until";
     if (!isWeatherSource(config.weatherSource)) config.weatherSource = "openmeteo";
+    config.units = config.units === "metric" ? "metric" : "imperial";
+    config.clock24 = config.clock24 === true;
     return config;
   },
 
@@ -101,8 +109,10 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
         const clock = right.createDiv({ cls: "hp-hero-clock" });
         const date = right.createDiv({ cls: "hp-hero-date" });
         const paint = (current: Date): void => {
-          clock.setText(clockLabel(current));
+          const { time, suffix } = clockParts(current, config.clock24);
+          clock.setText(time);
           if (config.showSeconds) clock.createSpan({ cls: "hp-hero-clock-seconds", text: `:${String(current.getSeconds()).padStart(2, "0")}` });
+          if (suffix) clock.createSpan({ cls: "hp-hero-clock-seconds hp-hero-clock-ampm", text: ` ${suffix}` });
           date.setText(dateLabel(current));
         };
         paint(now);
@@ -114,10 +124,10 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
           if (!ctx.isAlive() || !weather) return;
           const line = box.createDiv({ cls: "hp-hero-weather-line" });
           setIcon(line.createSpan({ cls: "hp-hero-weather-icon" }), weather.icon);
-          line.createSpan({ cls: "hp-hero-weather-temp", text: `${weather.tempC}°` });
+          line.createSpan({ cls: "hp-hero-weather-temp", text: `${weather.temp}°${weather.unit}` });
           line.createSpan({ cls: "hp-hero-weather-text", text: weather.text });
           const range = weather.high !== undefined && weather.low !== undefined ? ` · ${weather.low}~${weather.high}°` : "";
-          box.createDiv({ cls: "hp-hero-weather-meta", text: `Feels like ${weather.feelsC}°${range} · ${weather.city}` });
+          box.createDiv({ cls: "hp-hero-weather-meta", text: `Feels like ${weather.feels}°${range} · ${weather.city}` });
           // Remember the location matched by name, so later fetches use the id instead of geocoding again.
           if (weather.resolved && !config.weatherLocation) {
             void ctx.saveConfig({ weatherLocation: weather.resolved.id, weatherLocationLabel: `${weather.resolved.name} · ${weather.resolved.detail}` });
@@ -167,6 +177,7 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
       ["showMeta", "Note / tag counts"],
       ["showClock", "Live clock"],
       ["showSeconds", "Show seconds"],
+      ["clock24", "24-hour clock"],
       ["showVaultAge", "Vault age badge"],
       ["showCountdown", "Countdown badge"]
     ];
@@ -178,6 +189,11 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
     addSectionHeading(container, "Weather");
     new Setting(container).setName("Show weather").setDesc("Needs internet (Open-Meteo); cached for 30 minutes.")
       .addToggle((toggle) => toggle.setValue(config.showWeather).onChange((value) => ctx.update({ showWeather: value })));
+    new Setting(container).setName("Units")
+      .addDropdown((dropdown) => dropdown
+        .addOptions({ imperial: "°F (US)", metric: "°C" })
+        .setValue(config.units)
+        .onChange((value) => ctx.update({ units: value === "metric" ? "metric" : "imperial" })));
     renderCitySetting(container, ctx);
 
     addSectionHeading(container, "Vault age and countdown");
@@ -202,7 +218,8 @@ function weatherQuery(config: HeroConfig): WeatherQuery {
   return {
     source: config.weatherSource,
     city: config.city,
-    location: config.weatherLocation
+    location: config.weatherLocation,
+    units: config.units
   };
 }
 

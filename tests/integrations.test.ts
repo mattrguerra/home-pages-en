@@ -5,6 +5,7 @@ import { CustomWidgetManager, DEMO_WIDGET_TEMPLATE, evaluateWidgetScript } from 
 import { habitStreak } from "../src/widgets/habit";
 import { advanceSession, bumpHistory, formatClock, pauseSession, pomodoroWidget, remainingMs, resetSession, startSession, type PomodoroConfig } from "../src/widgets/pomodoro";
 import { isWeatherSource, parseCoords, splitQuery, wmoInfo } from "../src/utils/weather";
+import { clockLabel } from "../src/utils/date";
 import { parseOpml, exportOpml } from "../src/utils/opml";
 import { getCachedMediaData, htmlToMarkdown, loadDiskCache, mediaWidget, parseRssArticles, saveDiskCacheNow, syncMediaData } from "../src/widgets/media";
 
@@ -247,6 +248,9 @@ function testPomodoro(): void {
 
 
 function testWeatherHelpers(): void {
+  const at = (h: number, m: number) => new Date(2026, 11, 10, h, m);
+  check("12-hour clock", clockLabel(at(0, 5)) === "12:05 AM" && clockLabel(at(12, 0)) === "12:00 PM" && clockLabel(at(23, 0)) === "11:00 PM", [clockLabel(at(0, 5)), clockLabel(at(23, 0))]);
+  check("24-hour clock on request", clockLabel(at(23, 0), true) === "23:00" && clockLabel(at(7, 3), true) === "07:03");
   check("splitQuery keeps multi-word names", splitQuery("New York").name === "New York");
   check("splitQuery city + region", JSON.stringify(splitQuery("Houston, Texas")) === JSON.stringify({ name: "Houston", hint: "Texas" }) && splitQuery("Houston").hint === "", splitQuery("Houston, Texas"));
   check("parseCoords", parseCoords("29.76,-95.37")?.lon === -95.37 && parseCoords("Houston") === null && parseCoords("95,10") === null);

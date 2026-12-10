@@ -6,9 +6,13 @@ import { requestUrl } from "obsidian";
  */
 export type WeatherSource = "openmeteo";
 
+export type WeatherUnits = "imperial" | "metric";
+
 export interface WeatherInfo {
-  tempC: number;
-  feelsC: number;
+  /** Current and feels-like temperature, in the query's units (°F for imperial, °C for metric). */
+  temp: number;
+  feels: number;
+  unit: "F" | "C";
   text: string;
   icon: string;
   city: string;
@@ -34,6 +38,8 @@ export interface WeatherQuery {
   city: string;
   /** A chosen location id (see WeatherLocation.id); empty means match by city name. */
   location: string;
+  /** Temperature units; defaults to imperial (°F). */
+  units?: WeatherUnits;
 }
 
 type CacheEntry = { expires: number; data?: WeatherInfo };
@@ -48,7 +54,7 @@ export function isWeatherSource(value: unknown): value is WeatherSource {
 function cacheKey(query: WeatherQuery): string {
   const target = query.location.trim() || `name:${query.city.trim()}`;
   if (!query.location.trim() && !query.city.trim()) return "";
-  return `${query.source}:${target}`;
+  return `${query.source}:${query.units ?? "imperial"}:${target}`;
 }
 
 export async function fetchWeather(query: WeatherQuery): Promise<WeatherInfo | undefined> {
@@ -148,8 +154,10 @@ async function fetchOpenMeteo(query: WeatherQuery): Promise<WeatherInfo | undefi
     cityName = best.name;
     resolved = { id: coordsId(best), name: best.name, detail: best.detail };
   }
+  const imperial = (query.units ?? "imperial") === "imperial";
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
-    "&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
+    "&current=temperature_2m,apparent_temperature,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1" +
+    (imperial ? "&temperature_unit=fahrenheit" : "");
   const response = await requestUrl({ url });
   const json = response.json as {
     current?: { temperature_2m?: number; apparent_temperature?: number; weather_code?: number; is_day?: number };
@@ -160,8 +168,9 @@ async function fetchOpenMeteo(query: WeatherQuery): Promise<WeatherInfo | undefi
   const isDay = json.current?.is_day === undefined ? isDaytime() : json.current.is_day === 1;
   const info = wmoInfo(Number(json.current?.weather_code ?? -1), isDay);
   return {
-    tempC: temp,
-    feelsC: round(json.current?.apparent_temperature) ?? temp,
+    temp,
+    feels: round(json.current?.apparent_temperature) ?? temp,
+    unit: imperial ? "F" : "C",
     text: info.text,
     icon: info.icon,
     city: cityName || coordsId(coords),

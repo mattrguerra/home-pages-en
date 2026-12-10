@@ -70,8 +70,17 @@ export function dateLabel(date: Date): string {
   return `${toIsoDate(date)} ${WEEKDAY_LABELS[date.getDay()]}`;
 }
 
-export function clockLabel(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+/** "h:mm" plus "AM"/"PM" (12-hour, the default), or "HH:mm" with an empty suffix (24-hour). */
+export function clockParts(date: Date, hour24 = false): { time: string; suffix: string } {
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  if (hour24) return { time: `${String(date.getHours()).padStart(2, "0")}:${minutes}`, suffix: "" };
+  const hour = date.getHours() % 12 || 12;
+  return { time: `${hour}:${minutes}`, suffix: date.getHours() < 12 ? "AM" : "PM" };
+}
+
+export function clockLabel(date: Date, hour24 = false): string {
+  const { time, suffix } = clockParts(date, hour24);
+  return suffix ? `${time} ${suffix}` : time;
 }
 
 export function formatRelativeTime(time: number): string {
