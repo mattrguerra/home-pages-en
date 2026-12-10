@@ -9,27 +9,27 @@ export type HabitRange = "week" | "month" | "year";
 export interface HabitConfig extends Record<string, unknown> {
   habits: string[];
   range: HabitRange;
-  /** plugin=存在插件数据里；daily=读写当天日记的“## 习惯打卡”任务块。 */
+  /** plugin = stored in plugin data; daily = read/write the "## Habits" task block in today's daily note. */
   storage: "plugin" | "daily";
   checkins: Record<string, string[]>;
   heading: string;
 }
 
 const DEFAULTS: HabitConfig = {
-  habits: ["早起", "运动", "阅读", "复盘"],
+  habits: ["Wake early", "Exercise", "Read", "Review"],
   range: "year",
   storage: "plugin",
   checkins: {},
-  heading: "## 习惯打卡"
+  heading: "## Habits"
 };
 
 const RANGE_DAYS: Record<HabitRange, number> = { week: 7, month: 30, year: 371 };
-const RANGE_LABEL: Record<HabitRange, string> = { week: "近 7 天", month: "近 30 天", year: "近一年" };
+const RANGE_LABEL: Record<HabitRange, string> = { week: "Last 7 days", month: "Last 30 days", year: "Last year" };
 
 export const habitWidget: WidgetDefinition<HabitConfig> = {
   kind: "habit",
-  name: "习惯打卡",
-  description: "今日打卡 + GitHub 风格热力图；可存在插件里或写入每日日记。",
+  name: "Habit tracker",
+  description: "Today's check-ins + a GitHub-style heatmap; stored in the plugin or written to your daily note.",
   icon: "badge-check",
   accent: "#16a34a",
   defaultSize: { w: 6, h: 7 },
@@ -55,26 +55,26 @@ export const habitWidget: WidgetDefinition<HabitConfig> = {
     const days = buildRecentDays(RANGE_DAYS[config.range]);
     const doneByDate = await loadCheckins(ctx.app, config, days);
     if (!ctx.isAlive()) return;
-    ctx.setSubtitle(`${config.storage === "daily" ? "Daily Note" : "本地记录"} · ${RANGE_LABEL[config.range]}`);
+    ctx.setSubtitle(`${config.storage === "daily" ? "Daily note" : "Local"} · ${RANGE_LABEL[config.range]}`);
 
     const wrap = body.createDiv({ cls: `hp-habit is-range-${config.range}` });
     const toolbar = wrap.createDiv({ cls: "hp-habit-toolbar" });
-    // 本地记录有完整历史；Daily Note 模式只读取了当前范围内的日记，连续天数最多数到范围开头。
+    // Local mode has full history; daily-note mode only reads notes in the current range, so the streak can only count back to the range start.
     const habitSet = new Set(config.habits);
     const streak = config.storage === "plugin"
       ? habitStreak((iso) => (config.checkins[iso] ?? []).some((habit) => habitSet.has(habit)), today)
       : habitStreak((iso) => (doneByDate.get(iso)?.size ?? 0) > 0, today, days.length);
     if (streak > 0) {
-      const badge = toolbar.createSpan({ cls: "hp-habit-streak", attr: { title: "连续有打卡的天数（今天还没打卡不算中断）" } });
+      const badge = toolbar.createSpan({ cls: "hp-habit-streak", attr: { title: "Consecutive days with a check-in (today not checked in yet doesn't break it)" } });
       setIcon(badge.createSpan({ cls: "hp-habit-streak-icon" }), "flame");
-      badge.createSpan({ text: `连续 ${streak} 天` });
+      badge.createSpan({ text: `${streak}-day streak` });
     }
-    const noteButton = toolbar.createEl("button", { cls: "hp-pill", text: "日记", attr: { type: "button", title: "打开今天的日记" } });
+    const noteButton = toolbar.createEl("button", { cls: "hp-pill", text: "Note", attr: { type: "button", title: "Open today's daily note" } });
     noteButton.addEventListener("click", () => void openDaily(ctx, today));
     for (const range of ["week", "month", "year"] as HabitRange[]) {
       const button = toolbar.createEl("button", {
         cls: `hp-pill${config.range === range ? " is-active" : ""}`,
-        text: range === "week" ? "周" : range === "month" ? "月" : "年",
+        text: range === "week" ? "W" : range === "month" ? "M" : "Y",
         attr: { type: "button" }
       });
       button.addEventListener("click", () => {
@@ -84,7 +84,7 @@ export const habitWidget: WidgetDefinition<HabitConfig> = {
     }
 
     const todayRow = wrap.createDiv({ cls: "hp-habit-today" });
-    todayRow.createDiv({ cls: "hp-habit-today-label", text: "今日" });
+    todayRow.createDiv({ cls: "hp-habit-today-label", text: "Today" });
     const todaySet = doneByDate.get(today) ?? new Set<string>();
     for (const habit of config.habits) {
       const done = todaySet.has(habit);
@@ -100,36 +100,36 @@ export const habitWidget: WidgetDefinition<HabitConfig> = {
   renderSettings(container, ctx) {
     const { config } = ctx;
     addTextareaSetting(container, {
-      name: "习惯列表",
-      desc: "一行一个，最多 12 个。",
+      name: "Habits",
+      desc: "One per line, up to 12.",
       value: config.habits.join("\n"),
       rows: 5,
       onChange: (value) => ctx.update({ habits: toStringList(value, 12) })
     });
-    new Setting(container).setName("默认时间范围")
+    new Setting(container).setName("Default range")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ week: "近 7 天", month: "近 30 天", year: "近一年" })
+        .addOptions({ week: "Last 7 days", month: "Last 30 days", year: "Last year" })
         .setValue(config.range)
         .onChange((value) => ctx.update({ range: value === "week" || value === "month" ? value : "year" })));
-    new Setting(container).setName("数据存储位置")
-      .setDesc("本地记录：保存在插件数据中，零配置。Daily Note：读写当天日记里的打卡任务块（跟随核心“每日笔记”插件的文件夹与日期格式）。")
+    new Setting(container).setName("Storage")
+      .setDesc("Local: kept in plugin data, nothing to set up. Daily note: reads and writes a check-in task block in today's daily note (follows the core Daily Notes folder and date format).")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ plugin: "本地记录（插件数据）", daily: "Daily Note（每日日记）" })
+        .addOptions({ plugin: "Local (plugin data)", daily: "Daily note" })
         .setValue(config.storage)
         .onChange((value) => ctx.update({ storage: value === "daily" ? "daily" : "plugin" })));
-    new Setting(container).setName("日记中的打卡标题").setDesc("Daily Note 模式下托管的标题行，标题下的 - [ ] 任务即为习惯。")
+    new Setting(container).setName("Heading in the daily note").setDesc("In daily-note mode, the - [ ] tasks under this heading are the habits.")
       .addText((text) => text.setValue(config.heading).onChange((value) => ctx.update({ heading: value.trim() || DEFAULTS.heading })));
     const count = Object.values(config.checkins).reduce((sum, list) => sum + list.length, 0);
-    new Setting(container).setName("清空本地打卡记录").setDesc(`当前共 ${count} 条本地记录（不影响日记文件）。`)
-      .addButton((button) => button.setButtonText("清空").setWarning().onClick(() => {
+    new Setting(container).setName("Clear local check-ins").setDesc(`${count} local records (daily notes are not touched).`)
+      .addButton((button) => button.setButtonText("Clear").setWarning().onClick(() => {
         ctx.update({ checkins: {} });
         ctx.refresh();
-        new Notice("本地打卡记录已清空（保存后生效）");
+        new Notice("Local check-ins cleared (takes effect on save)");
       }));
   }
 };
 
-/** 截至今天的连续打卡天数；今天还没打卡时从昨天往回数，不算中断。 */
+/** Streak up to today; if today isn't checked in yet, count back from yesterday without breaking it. */
 export function habitStreak(isDone: (iso: string) => boolean, today: string, limit = 3660): number {
   const cursor = parseIsoDate(today);
   if (!cursor) return 0;
@@ -183,7 +183,7 @@ async function toggleCheckin(
     ctx.rerender();
   } catch (error) {
     console.error("Home Pages: failed to write habit checkin", error);
-    new Notice("写入日记失败，请检查每日笔记设置");
+    new Notice("Couldn't write to the daily note; check the Daily Notes settings");
   }
 }
 
@@ -193,7 +193,7 @@ async function openDaily(ctx: WidgetContext<HabitConfig>, date: string): Promise
     await ctx.openPath(file.path);
   } catch (error) {
     console.error("Home Pages: failed to open daily note", error);
-    new Notice("打开日记失败");
+    new Notice("Couldn't open the daily note");
   }
 }
 
@@ -213,7 +213,7 @@ function renderCalendar(
   for (const day of days) padded.push(day);
   while (padded.length < weeks * 7) padded.push(null);
 
-  // 每列第一个有效日期落在新月份时标注月份。
+  // Label the month where a column's first valid date starts a new month.
   const monthLabels: string[] = Array.from({ length: weeks }, () => "");
   let lastMonth = -1;
   for (let week = 0; week < weeks; week++) {
@@ -231,7 +231,7 @@ function renderCalendar(
 
   const cal = wrap.createDiv({ cls: "hp-habit-cal" });
   const dow = cal.createDiv({ cls: "hp-habit-dow" });
-  for (const label of ["日", "一", "二", "三", "四", "五", "六"]) dow.createDiv({ cls: "hp-habit-dow-label", text: label });
+  for (const label of ["S", "M", "T", "W", "T", "F", "S"]) dow.createDiv({ cls: "hp-habit-dow-label", text: label });
   const right = cal.createDiv({ cls: "hp-habit-cal-right" });
   const monthRow = right.createDiv({ cls: "hp-habit-month-row" });
   monthRow.style.gridTemplateColumns = `repeat(${weeks}, var(--hp-cell))`;
@@ -259,7 +259,7 @@ function renderCalendar(
   });
 }
 
-/** 本地记录模式下，点热力图格子可以补打卡：弹出一个小面板勾选，关闭时再重绘。 */
+/** In local mode, clicking a heatmap cell lets you back-fill check-ins in a small panel; redraws on close. */
 function openDayEditor(ctx: WidgetContext<HabitConfig>, date: string, done: Set<string>, anchor: HTMLElement): void {
   document.querySelector(".hp-habit-popover")?.remove();
   const popover = document.body.createDiv({ cls: "hp-habit-popover" });
@@ -303,7 +303,7 @@ function openDayEditor(ctx: WidgetContext<HabitConfig>, date: string, done: Set<
   popover.style.top = `${Math.max(8, top)}px`;
 }
 
-// ---- Daily Note 读写 --------------------------------------------------------
+// ---- Daily note read/write --------------------------------------------------------
 
 async function readDoneFromDaily(app: App, file: TFile, heading: string): Promise<string[]> {
   let source = "";
@@ -321,7 +321,7 @@ async function readDoneFromDaily(app: App, file: TFile, heading: string): Promis
     }
     return done;
   }
-  // 兼容 frontmatter habits: [早起, 阅读] 或 habits: {早起: true}。
+  // Also accepts frontmatter habits: [Wake early, Read] or habits: {Read: true}.
   const raw: unknown = app.metadataCache.getFileCache(file)?.frontmatter?.habits;
   if (Array.isArray(raw)) return (raw as unknown[]).map((item) => String(item).trim()).filter(Boolean);
   if (raw && typeof raw === "object") {
@@ -356,7 +356,7 @@ function habitLine(name: string, checked: boolean): string {
   return `- [${checked ? "x" : " "}] ${name}`;
 }
 
-/** 只改动标题下的任务块；没有块则在文末追加一个完整的块。 */
+/** Only touch the task block under the heading; if there isn't one, append a full block at the end. */
 export function updateHabitBlock(source: string, heading: string, habits: string[], habit: string, checked: boolean): string {
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   const lines = source.split(/\r?\n/g);

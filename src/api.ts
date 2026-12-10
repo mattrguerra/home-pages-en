@@ -6,30 +6,30 @@ import { createWidgetInstance, getWidgetDefinition, listWidgetDefinitions, regis
 import type { WidgetDefinition } from "./widgets/types";
 
 /**
- * Home Pages 对外 API：其他插件把自己的首页组件注册进来，首页只做宿主。
+ * Home Pages public API: other plugins register their own homepage widgets; the homepage just hosts them.
  *
- *   const api = app.plugins.plugins["home-pages"]?.api;
+ *   const api = app.plugins.plugins["home-pages-en"]?.api;
  *   api?.registerWidget(definition, "duowei-table-pro");
  *
- * 首页可能晚于调用方加载：首页就绪时会触发 workspace 事件 "home-pages:ready"（参数为 api）。
+ * The homepage may load after the caller: when ready it fires the workspace event "home-pages-en:ready" (argument: api).
  */
 export interface HomePagesApi {
   version: 1;
-  /** 注册一个组件（同 kind 覆盖）；返回注销函数。provider 是提供方插件 id，用于插件未加载时的占位提示。 */
+  /** Register a widget (same kind replaces); returns an unregister function. provider is the providing plugin id, used for the placeholder when that plugin isn't loaded. */
   registerWidget(definition: WidgetDefinition<Record<string, unknown>>, provider?: string): () => void;
-  /** 已注册的组件 kind 列表。 */
+  /** List of registered widget kinds. */
   listWidgetKinds(): string[];
-  /** 把某类组件追加到当前首页（已存在时可选择只刷新），并可立即打开首页。 */
+  /** Append a widget kind to the current homepage (or just refresh it if present), optionally opening the homepage. */
   pinWidget(
     kind: string,
     config?: Record<string, unknown>,
     options?: { title?: string; w?: number; h?: number; provider?: string; open?: boolean; allowDuplicate?: boolean }
   ): Promise<void>;
-  /** 让首页重绘某类组件（不传 kind 则全部）。 */
+  /** Redraw one widget kind on the homepage (all of them if no kind is given). */
   refresh(kind?: string): void;
-  /** 打开库内文件 / 文件夹。 */
+  /** Open a vault file / folder. */
   openPath: typeof openPath;
-  /** 与内置组件同款的 UI 助手，保证视觉一致。 */
+  /** The same UI helpers the built-in widgets use, for a consistent look. */
   ui: { renderKpi: typeof renderKpi; renderEmpty: typeof renderEmpty };
 }
 
@@ -55,9 +55,9 @@ export function createApi(plugin: HomePagesPlugin): HomePagesApi {
         page.widgets.push(widget);
         await plugin.saveSettings();
         plugin.refreshViews();
-        new Notice(`已固定到首页：${options.title ?? getWidgetDefinition(kind)?.name ?? kind}`);
+        new Notice(`Pinned to homepage: ${options.title ?? getWidgetDefinition(kind)?.name ?? kind}`);
       } else {
-        new Notice("首页上已经有同样的组件了");
+        new Notice("That widget is already on the homepage");
       }
       if (options.open !== false) await plugin.openHome();
     },

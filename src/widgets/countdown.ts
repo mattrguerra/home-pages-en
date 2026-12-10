@@ -13,8 +13,8 @@ const DEFAULTS: CountdownConfig = { target: "", mode: "until", note: "" };
 
 export const countdownWidget: WidgetDefinition<CountdownConfig> = {
   kind: "countdown",
-  name: "倒计时",
-  description: "距离目标日还有多少天，或纪念日已过去多少天。",
+  name: "Countdown",
+  description: "Days left until a target date, or days since an anniversary.",
   icon: "hourglass",
   accent: "#e11d48",
   defaultSize: { w: 4, h: 3 },
@@ -29,8 +29,8 @@ export const countdownWidget: WidgetDefinition<CountdownConfig> = {
     const { config } = ctx;
     const wrap = body.createDiv({ cls: "hp-countdown" });
     if (!isIsoDate(config.target)) {
-      ctx.setSubtitle("未设置目标日");
-      wrap.createDiv({ cls: "hp-empty", text: "点击右上角齿轮设置目标日期" });
+      ctx.setSubtitle("No target date set");
+      wrap.createDiv({ cls: "hp-empty", text: "Click the gear at the top right to set a target date" });
       return;
     }
     ctx.setSubtitle(config.target);
@@ -40,21 +40,21 @@ export const countdownWidget: WidgetDefinition<CountdownConfig> = {
     wrap.toggleClass("is-today", raw === 0);
     const number = wrap.createDiv({ cls: "hp-countdown-num" });
     number.createSpan({ cls: "hp-countdown-value", text: String(Math.abs(raw)) });
-    number.createSpan({ cls: "hp-countdown-unit", text: "天" });
-    const verb = config.mode === "since" ? "已过去" : overdue ? "已逾期" : raw === 0 ? "就是今天" : "距目标还有";
+    number.createSpan({ cls: "hp-countdown-unit", text: "days" });
+    const verb = config.mode === "since" ? "since" : overdue ? "overdue by" : raw === 0 ? "today" : "until";
     wrap.createDiv({ cls: "hp-countdown-label", text: `${verb} · ${config.target}` });
     if (config.note.trim()) wrap.createDiv({ cls: "hp-countdown-note", text: config.note.trim() });
   },
 
   renderSettings(container, ctx) {
     const { config } = ctx;
-    addDateSetting(container, { name: "目标日期", value: config.target, onChange: (value) => ctx.update({ target: value }) });
-    new Setting(container).setName("计时方向")
+    addDateSetting(container, { name: "Target date", value: config.target, onChange: (value) => ctx.update({ target: value }) });
+    new Setting(container).setName("Direction")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ until: "倒计时（还有 N 天）", since: "正计时（已过去 N 天）" })
+        .addOptions({ until: "Count down (N days left)", since: "Count up (N days since)" })
         .setValue(config.mode)
         .onChange((value) => ctx.update({ mode: value === "since" ? "since" : "until" })));
-    new Setting(container).setName("备注").setDesc("显示在数字下方的一句话。")
+    new Setting(container).setName("Note").setDesc("One line shown under the number.")
       .addText((text) => text.setValue(config.note).onChange((value) => ctx.update({ note: value })));
   }
 };

@@ -6,7 +6,7 @@ import { WidgetDefinition, normalizeWith } from "./types";
 export interface NoteConfig extends Record<string, unknown> {
   path: string;
   hideFrontmatter: boolean;
-  /** 只渲染某个标题下的内容（含标题）；留空渲染全文。 */
+  /** Render only the section under one heading (heading included); empty renders the whole note. */
   heading: string;
 }
 
@@ -14,8 +14,8 @@ const DEFAULTS: NoteConfig = { path: "", hideFrontmatter: true, heading: "" };
 
 export const noteWidget: WidgetDefinition<NoteConfig> = {
   kind: "note",
-  name: "笔记嵌入",
-  description: "把任意笔记（或其中某个标题下的内容）渲染在首页上，Dataview 等也能用。",
+  name: "Embedded note",
+  description: "Render any note (or one section of it) on the homepage; Dataview and friends work too.",
   icon: "file-text",
   accent: "#64748b",
   defaultSize: { w: 6, h: 6 },
@@ -28,7 +28,7 @@ export const noteWidget: WidgetDefinition<NoteConfig> = {
     const file = path ? app.vault.getAbstractFileByPath(path) : null;
     if (!(file instanceof TFile)) {
       ctx.setSubtitle("");
-      body.createDiv({ cls: "hp-empty", text: path ? `笔记不存在：${path}` : "点击右上角齿轮选择要嵌入的笔记" });
+      body.createDiv({ cls: "hp-empty", text: path ? `Note not found: ${path}` : "Click the gear at the top right to choose a note to embed" });
       return;
     }
     ctx.setSubtitle(file.basename);
@@ -36,7 +36,7 @@ export const noteWidget: WidgetDefinition<NoteConfig> = {
     try {
       source = await app.vault.cachedRead(file);
     } catch {
-      body.createDiv({ cls: "hp-empty", text: "读取失败" });
+      body.createDiv({ cls: "hp-empty", text: "Couldn't read the note" });
       return;
     }
     if (!ctx.isAlive()) return;
@@ -44,12 +44,12 @@ export const noteWidget: WidgetDefinition<NoteConfig> = {
     if (config.heading.trim()) source = extractSection(source, config.heading.trim());
 
     const wrap = body.createDiv({ cls: "hp-note markdown-rendered" });
-    // 每次渲染用独立的子 Component，重绘时随之卸载，避免渲染产物在视图上累积。
+    // Each render uses its own child Component, unloaded on redraw, so render output doesn't pile up in the view.
     const child = new Component();
     ctx.component.addChild(child);
     ctx.registerCleanup(() => ctx.component.removeChild(child));
     await MarkdownRenderer.render(app, source, wrap, file.path, child);
-    // 自定义视图里内部链接不会自动跳转，这里手动接管。
+    // Internal links don't navigate in a custom view, so handle them by hand.
     wrap.addEventListener("click", (event) => {
       const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a.internal-link");
       if (!link) return;
@@ -57,21 +57,21 @@ export const noteWidget: WidgetDefinition<NoteConfig> = {
       const href = link.dataset.href ?? link.getAttribute("href") ?? "";
       if (href) void app.workspace.openLinkText(href, file.path, Keymap.isModEvent(event));
     });
-    const openButton = body.createDiv({ cls: "hp-note-open", text: "打开笔记 ↗" });
+    const openButton = body.createDiv({ cls: "hp-note-open", text: "Open note ↗" });
     openButton.addEventListener("click", (event) => void ctx.openPath(file.path, { event }));
   },
 
   renderSettings(container, ctx) {
     const { config } = ctx;
     addPathSetting(container, ctx.app, {
-      name: "笔记路径",
+      name: "Note path",
       value: config.path,
       suggest: { files: true, extensions: ["md"] },
       onChange: (value) => ctx.update({ path: value })
     });
-    new Setting(container).setName("只显示某个标题下的内容").setDesc("填写标题文字（不含 #），留空渲染整篇。")
+    new Setting(container).setName("Only show one section").setDesc("Heading text (without #); leave empty to render the whole note.")
       .addText((text) => text.setValue(config.heading).onChange((value) => ctx.update({ heading: value })));
-    new Setting(container).setName("隐藏 frontmatter")
+    new Setting(container).setName("Hide frontmatter")
       .addToggle((toggle) => toggle.setValue(config.hideFrontmatter).onChange((value) => ctx.update({ hideFrontmatter: value })));
   }
 };

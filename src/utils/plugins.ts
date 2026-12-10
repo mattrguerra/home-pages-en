@@ -11,14 +11,14 @@ type PluginsApp = App & {
   };
 };
 
-/** 任一 id 的第三方插件已启用。 */
+/** True if any plugin with one of these ids is enabled. */
 export function isAnyPluginEnabled(app: App, ids: string[]): boolean {
   const plugins = (app as PluginsApp).plugins;
   if (!plugins) return false;
   return ids.some((id) => plugins.enabledPlugins?.has(id) || Boolean(plugins.plugins?.[id]));
 }
 
-/** 按名称（不区分大小写、子串）查找命令；可限定插件 id 前缀。混淆过的插件命令 id 不稳定，靠名称更可靠。 */
+/** Find a command by name (case-insensitive substring), optionally limited to a plugin id prefix. Obfuscated plugins have unstable command ids, so names are more reliable. */
 export function findCommandId(app: App, options: { pluginId?: string; nameIncludes: string[] }): string | null {
   const commands = (app as PluginsApp).commands?.commands ?? {};
   const needles = options.nameIncludes.map((name) => name.toLowerCase());
@@ -34,7 +34,7 @@ export function runCommand(app: App, id: string): boolean {
   return (app as PluginsApp).commands?.executeCommandById?.(id) ?? false;
 }
 
-/** 读取某个插件的 data.json（位于 .obsidian 下，vault API 看不见，走 adapter）。 */
+/** Read a plugin's data.json (it lives under .obsidian, which the vault API can't see, so use the adapter). */
 export async function readPluginData(app: App, pluginId: string): Promise<Record<string, unknown> | null> {
   const path = normalizePath(`${app.vault.configDir}/plugins/${pluginId}/data.json`);
   try {
@@ -58,14 +58,14 @@ export async function readJsonFile<T>(app: App, path: string): Promise<T | null>
   }
 }
 
-/** 库内资源（图片）的可显示 URL；隐藏目录下的文件走 adapter。 */
+/** Displayable URL for a vault resource (image); files in hidden folders go through the adapter. */
 export function resourceUrl(app: App, path: string): string {
   const file = app.vault.getAbstractFileByPath(normalizePath(path));
   if (file instanceof TFile) return app.vault.getResourcePath(file);
   return app.vault.adapter.getResourcePath(normalizePath(path));
 }
 
-/** MarkdownRenderer 渲染出来的内部链接在自定义视图里不会自动跳转，这里统一接管。 */
+/** Internal links rendered by MarkdownRenderer don't navigate in a custom view, so handle them here. */
 export function bindInternalLinks(wrap: HTMLElement, app: App, sourcePath: string): void {
   wrap.addEventListener("click", (event) => {
     const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a.internal-link");

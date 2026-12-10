@@ -12,36 +12,36 @@ export interface OpmlCategorySummary {
 }
 
 /**
- * 规范化分类名称：
- * - 如果多层分类以 Follow 默认的 "Articles" 开头（如 Articles / 科技），则简化为 "科技"
- * - 如果是 "Videos / 时政"，则映射为更易读的 "视频 / 时政"
- * - 如果是 "Audios"，则映射为 "播客音频"
+ * Normalize a category name:
+ * - Nested categories starting with Follow's default "Articles" (e.g. Articles / Tech) become "Tech"
+ * - "Videos / Politics" stays "Videos / Politics"
+ * - "Audios" becomes "Podcasts"
  */
 export function normalizeCategoryName(rawCategory: string): string {
   const trimmed = rawCategory.trim();
-  if (!trimmed) return "未分类";
+  if (!trimmed) return "Uncategorized";
 
   let parts = trimmed.split("/").map((p) => p.trim()).filter(Boolean);
-  if (parts.length === 0) return "未分类";
+  if (parts.length === 0) return "Uncategorized";
 
   if (parts.length > 1 && parts[0].toLowerCase() === "articles") {
     parts = parts.slice(1);
   } else if (parts.length === 1 && parts[0].toLowerCase() === "articles") {
-    return "精选文章";
+    return "Articles";
   }
 
   if (parts[0].toLowerCase() === "videos") {
-    parts[0] = "视频";
+    parts[0] = "Videos";
   } else if (parts[0].toLowerCase() === "audios") {
-    parts[0] = "播客音频";
+    parts[0] = "Podcasts";
   } else if (parts[0].toLowerCase() === "notifications") {
-    parts[0] = "通知动态";
+    parts[0] = "Notifications";
   }
 
   return parts.join(" / ");
 }
 
-/** 反转义 XML 基础实体 */
+/** Unescape basic XML entities */
 function unescapeXml(text: string): string {
   return text
     .replace(/&amp;/g, "&")
@@ -52,7 +52,7 @@ function unescapeXml(text: string): string {
     .replace(/&apos;/g, "'");
 }
 
-/** 转义 XML 基础实体 */
+/** Escape basic XML entities */
 function escapeXml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -62,7 +62,7 @@ function escapeXml(text: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** 正则栈引擎解析 OPML（Node 环境、测试环境或特殊 XML 格式下的兜底） */
+/** Regex/stack OPML parser (fallback for Node, tests, or unusual XML) */
 export function parseOpmlWithRegex(xmlText: string): OpmlFeed[] {
   const feeds: OpmlFeed[] = [];
   const regex = /<(\/)?outline\b([^>]*?)(\/)?>/gi;
@@ -87,7 +87,7 @@ export function parseOpmlWithRegex(xmlText: string): OpmlFeed[] {
     }
 
     const xmlUrl = attrs.xmlurl || attrs.url;
-    const title = attrs.title || attrs.text || "未命名源";
+    const title = attrs.title || attrs.text || "Untitled feed";
 
     if (xmlUrl) {
       const folders = stack.filter((s) => s.type === "folder").map((s) => s.name);
@@ -113,11 +113,11 @@ export function parseOpmlWithRegex(xmlText: string): OpmlFeed[] {
 }
 
 /**
- * 解析 OPML 1.0 / 2.0 文件
- * 在浏览器环境下优先使用 DOMParser 保持与平台一致的 XML 处理能力，在 Node.js 或 DOMParser 失败时自动回退到正则栈引擎。
+ * Parse an OPML 1.0 / 2.0 file.
+ * Uses DOMParser in the browser for platform-consistent XML handling; falls back to the regex/stack parser in Node.js or if DOMParser fails.
  */
 export function parseOpml(xmlText: string): OpmlFeed[] {
-  const cleanXml = xmlText.replace(/^\uFEFF/, "").trim(); // 去除 UTF-8 BOM
+  const cleanXml = xmlText.replace(/^\uFEFF/, "").trim(); // strip UTF-8 BOM
   if (!cleanXml) return [];
 
   if (typeof DOMParser !== "undefined") {
@@ -131,7 +131,7 @@ export function parseOpml(xmlText: string): OpmlFeed[] {
             if (child.tagName.toLowerCase() !== "outline") continue;
 
             const xmlUrl = child.getAttribute("xmlUrl") || child.getAttribute("xmlurl") || child.getAttribute("url");
-            const text = child.getAttribute("text") || child.getAttribute("title") || "未命名源";
+            const text = child.getAttribute("text") || child.getAttribute("title") || "Untitled feed";
             const htmlUrl = child.getAttribute("htmlUrl") || child.getAttribute("htmlurl") || undefined;
             const type = child.getAttribute("type") || "rss";
 
@@ -157,7 +157,7 @@ export function parseOpml(xmlText: string): OpmlFeed[] {
         if (feeds.length > 0) return feeds;
       }
     } catch {
-      // 回退至正则引擎
+      // fall back to the regex parser
     }
   }
 
@@ -165,7 +165,7 @@ export function parseOpml(xmlText: string): OpmlFeed[] {
 }
 
 /**
- * 把当前订阅列表导出为标准 OPML 2.0 XML 文本
+ * Export the current feed list as standard OPML 2.0 XML
  */
 export function exportOpml(
   feeds: Array<{ name: string; url: string; category?: string; htmlUrl?: string; type?: string }>,
@@ -173,10 +173,10 @@ export function exportOpml(
 ): string {
   const now = new Date().toUTCString();
 
-  // 按分类分组
+  // group by category
   const groups = new Map<string, typeof feeds>();
   for (const feed of feeds) {
-    const cat = feed.category?.trim() || "未分类";
+    const cat = feed.category?.trim() || "Uncategorized";
     const list = groups.get(cat) ?? [];
     list.push(feed);
     groups.set(cat, list);
@@ -195,7 +195,7 @@ export function exportOpml(
   for (const [category, items] of groups.entries()) {
     lines.push(`    <outline text="${escapeXml(category)}" title="${escapeXml(category)}">`);
     for (const item of items) {
-      const escapedName = escapeXml(item.name || "未命名源");
+      const escapedName = escapeXml(item.name || "Untitled feed");
       const escapedUrl = escapeXml(item.url);
       const htmlAttr = item.htmlUrl ? ` htmlUrl="${escapeXml(item.htmlUrl)}"` : "";
       const typeAttr = ` type="${escapeXml(item.type || "rss")}"`;

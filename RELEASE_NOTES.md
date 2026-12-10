@@ -1,3 +1,14 @@
+# Home Pages (English) fork, based on v0.3.1
+
+- Plugin ID changed to `home-pages-en`; view type, ready event and cache path follow.
+- UI and source comments translated to English.
+- Weather: Open-Meteo only (CMA and QWeather removed); English geocoding; "City, Region" search order.
+- Feed reader: removed the built-in Qiushi and Zhejiang Propaganda scrapers and the hardcoded desktop OPML button; custom feeds only.
+- Removed widgets tied to the upstream author's other plugins: duowei-table views and digest, WeChat Inbox, Annotations & Review, Integrated Feed.
+- Integration tests rewritten to be self-contained (no fixture vault, no network).
+
+---
+
 # Home Pages v0.3.1 Release Notes
 
 - Release date: September 30, 2026

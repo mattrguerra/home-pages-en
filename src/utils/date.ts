@@ -1,5 +1,5 @@
-export const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-export const MONTH_LABELS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
+export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function toIsoDate(date: Date): string {
   return [
@@ -29,7 +29,7 @@ export function isIsoDate(value: unknown): value is string {
   return typeof value === "string" && parseIsoDate(value) !== null;
 }
 
-/** target - today，向下取整到天。正=未来，负=已过。 */
+/** target - today in whole days. Positive = future, negative = past. */
 export function daysBetweenToday(targetIso: string): number {
   const target = parseIsoDate(targetIso);
   if (!target) return NaN;
@@ -52,19 +52,17 @@ export function dayOfYear(date = new Date()): number {
 }
 
 export function greetingForHour(hour: number): string {
-  if (hour < 5) return "夜深了";
-  if (hour < 9) return "早上好";
-  if (hour < 12) return "上午好";
-  if (hour < 14) return "中午好";
-  if (hour < 18) return "下午好";
-  if (hour < 23) return "晚上好";
-  return "夜深了";
+  if (hour < 5) return "Up late";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  if (hour < 23) return "Good evening";
+  return "Up late";
 }
 
 export function greetingIcon(greeting: string): string {
-  if (greeting.includes("早")) return "sunrise";
-  if (greeting.includes("晚")) return "sunset";
-  if (greeting.includes("夜")) return "moon";
+  if (greeting.includes("morning")) return "sunrise";
+  if (greeting.includes("evening")) return "sunset";
+  if (greeting.includes("late")) return "moon";
   return "sun";
 }
 
@@ -79,16 +77,16 @@ export function clockLabel(date: Date): string {
 export function formatRelativeTime(time: number): string {
   const diff = Math.max(0, Date.now() - time);
   const minute = 60_000;
-  if (diff < minute) return "刚刚";
-  if (diff < 60 * minute) return `${Math.round(diff / minute)} 分钟前`;
-  if (diff < 24 * 60 * minute) return `${Math.round(diff / (60 * minute))} 小时前`;
+  if (diff < minute) return "just now";
+  if (diff < 60 * minute) return `${Math.round(diff / minute)} min ago`;
+  if (diff < 24 * 60 * minute) return `${Math.round(diff / (60 * minute))} h ago`;
   const days = Math.round(diff / (24 * 60 * minute));
-  if (days < 30) return `${days} 天前`;
+  if (days < 30) return `${days} d ago`;
   const date = new Date(time);
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return `${MONTH_LABELS[date.getMonth()]} ${date.getDate()}`;
 }
 
-/** 从任意值里提取 YYYY-MM-DD（frontmatter 日期、时间戳、Date、Dataview 日期对象）。 */
+/** Extract YYYY-MM-DD from any value (frontmatter date, timestamp, Date, Dataview date object). */
 export function firstIsoDateString(...values: unknown[]): string | undefined {
   for (const value of values) {
     if (value === null || value === undefined || value === "") continue;

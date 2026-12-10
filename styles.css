@@ -3665,30 +3665,6 @@
   flex-shrink: 0;
 }
 
-.hp-media-badge-qiushi {
-  background: color-mix(in srgb, #dc2626 15%, transparent);
-  color: #dc2626;
-  border: 1px solid color-mix(in srgb, #dc2626 30%, transparent);
-}
-
-.theme-dark .hp-media-badge-qiushi {
-  background: color-mix(in srgb, #ef4444 20%, transparent);
-  color: #f87171;
-  border-color: color-mix(in srgb, #ef4444 40%, transparent);
-}
-
-.hp-media-badge-zjxc {
-  background: color-mix(in srgb, #0284c7 15%, transparent);
-  color: #0284c7;
-  border: 1px solid color-mix(in srgb, #0284c7 30%, transparent);
-}
-
-.theme-dark .hp-media-badge-zjxc {
-  background: color-mix(in srgb, #38bdf8 20%, transparent);
-  color: #38bdf8;
-  border-color: color-mix(in srgb, #38bdf8 40%, transparent);
-}
-
 .hp-media-badge-custom {
   background: color-mix(in srgb, #8b5cf6 15%, transparent);
   color: #8b5cf6;

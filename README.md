@@ -1,15 +1,22 @@
-[![English](https://img.shields.io/badge/Language-English-blue)](README.md)
-[![简体中文](https://img.shields.io/badge/Language-简体中文-red)](README.zh-CN.md)
+# Home Pages (English) for Obsidian
 
-# Home Pages for Obsidian
+An English-language fork of [Home Pages](https://github.com/jepicaju862-lab/home-pages) by jepicaju862-lab: a modular homepage dashboard for Obsidian on a 12-column adaptive grid, with draggable, resizable, configurable widgets and multiple pages.
 
-A modern, modular, and responsive homepage dashboard plugin for Obsidian. Built on a flexible 12-column adaptive grid, it empowers you to customize your workspace with draggable, resizable, and individually configurable widgets. Support multiple pages and third-party plugin integrations.
-
-- **Website:** [peyote.info](https://peyote.info/)
-- **Current release:** [v0.3.1](https://github.com/jepicaju862-lab/home-pages/releases/tag/v0.3.1)
+- **Fork maintained by:** [mattrguerra](https://github.com/mattrguerra/home-pages-en)
+- **Based on:** upstream v0.3.1
+- **Plugin ID:** `home-pages-en` (installs alongside or instead of the original; settings are not shared)
 - **Minimum Obsidian version:** 1.7.2
-- **Supported platforms:** Desktop and Obsidian Mobile (iOS / Android)
-- **License:** [GNU General Public License v3.0](LICENSE)
+- **License:** [GNU General Public License v3.0](LICENSE), same as upstream
+
+## What this fork changes
+
+- **English UI throughout.** Every label, setting, notice, default (greetings, quotes, month and weekday names, kanban files) and code comment in `src/` is translated.
+- **Weather is Open-Meteo only.** The China Meteorological Administration and QWeather backends are removed; the geocoder asks for English place names. No API key needed.
+- **No built-in news sources.** The feed widget (renamed **Feed reader**) no longer scrapes Qiushi (qstheory.cn) or Zhejiang Propaganda (zjnews.zjol.com.cn). It reads only the RSS / OPML feeds you add.
+- **Removed integrations with the original author's other plugins:** the duowei-table widgets (Tasks & Schedule, table digest), WeChat Inbox, Annotations & Review, and the Integrated Feed that combined them.
+- **New plugin ID** (`home-pages-en`), view type, ready event and cache path, so it never collides with the original.
+
+Everything else (layout engine, widgets, host API, custom widgets) works as upstream.
 
 > [!NOTE]
 > **Local-First & Privacy Assured:** Home Pages operates entirely within your local Obsidian vault. Layouts, states, and settings are persisted locally in `data.json` without any background analytics, telemetry, or hidden network tracking.
@@ -20,11 +27,11 @@ A modern, modular, and responsive homepage dashboard plugin for Obsidian. Built 
 
 ### 🧩 Rich Built-in Dashboard Widgets
 
-Home Pages comes with 12+ built-in productivity widgets that can be freely combined and configured:
+Home Pages comes with 12 built-in productivity widgets that can be freely combined and configured:
 
 | Widget | Description | Key Configurations |
 | :--- | :--- | :--- |
-| **Welcome Banner** | Greeting by time of day, custom nickname, live clock (optional seconds), weather forecast, vault stats, countdown badge, and customizable background image. | Weather provider (CMA Station / Open-Meteo / QWeather), city/district selection, background mask, field toggles, vault founding date, target date. |
+| **Welcome Banner** | Greeting by time of day, custom nickname, live clock (optional seconds), weather forecast, vault stats, countdown badge, and customizable background image. | Open-Meteo weather, city search, background mask, field toggles, vault founding date, target date. |
 | **Recent Notes** | Fast access to recently modified or newly created notes with folder paths. | Note count limit, include/exclude folders, sort order, display folder option. |
 | **Quick Access** | Pinned notes, folders, or attachments displayed as interactive icon tiles. | Note path autocomplete, display name, Lucide icon picker, custom order, column count. |
 | **Countdown & Anniversaries** | Accurate day count tracking remaining days to goals or elapsed days from anniversaries. | Target date, counting direction (past / future), description and subtitle. |
@@ -35,11 +42,7 @@ Home Pages comes with 12+ built-in productivity widgets that can be freely combi
 | **Vault Statistics** | Overview metrics including notes count, tags, word count, attachments, folders, vault age, created today, and modified this week. | Metric items toggle, grid column layout, exclude folders. |
 | **On This Day** | Surfaces notes created or written on this day across past years. | Item count limit, date property key, filename date fallback, ctime fallback. |
 | **Note Embed** | Render any note or specific heading section directly within your dashboard. | Note path, section heading, hide frontmatter toggle. |
-| **Integrated Feed** *(Optional)* | Aggregated information stream combining duowei table insights, annotation inbox, and synced messages. | Source toggles, table scope, date fields, message sources. |
-| **Tasks & Schedule** *(Duowei Table)* | Scans multidimensional tables (`.duowei`), surfaces overdue, today, upcoming, and recent updates with direct row navigation. | Scan scope, exclude tables, date field mappings, section day limits. |
-| **WeChat Inbox** | Aggregates WeChat sync messages with text, audio transcription, and image thumbnails. | Data source, unorganized filter, days range, type filters. |
-| **Annotations & Review** | Connects to Mobile Ink Annotation Pro to show inbox annotations, daily reviews, and collections. | Card statistics, thumbnail preview, one-click jump to annotation center. |
-| **Media & RSS Subscriptions** | Surfaces articles from mainstream sources and personal custom RSS / OPML feeds. Supports Follow exports, nested categories, podcast/video detection, and offline Markdown clipping. | Channel nav style, default channel, OPML import/export, category organization, clipping folder. |
+| **Feed reader** | Surfaces articles from your own RSS / OPML feeds. Supports nested categories, podcast/video detection, and offline Markdown clipping. | Channel nav style, default channel, OPML import/export, category organization, clipping folder. |
 
 ---
 
@@ -63,8 +66,8 @@ Home Pages comes with 12+ built-in productivity widgets that can be freely combi
 Home Pages exposes a lightweight host API allowing other Obsidian plugins to register custom widgets and views into the homepage framework:
 
 ```ts
-// Retrieve the API instance when Home Pages is loaded (or listen to "home-pages:ready")
-const api = app.plugins.plugins["home-pages"]?.api;
+// Retrieve the API instance when Home Pages is loaded (or listen to "home-pages-en:ready")
+const api = app.plugins.plugins["home-pages-en"]?.api;
 
 // 1. Register a new widget type
 const unregister = api.registerWidget(myWidgetDefinition, "my-plugin-id");
@@ -85,7 +88,6 @@ api.ui.renderKpi(containerEl, { label: "Completed", value: 12 });
 api.ui.renderEmpty(containerEl, { message: "No data available" });
 ```
 
-> **Integration Example:** **Duowei Table (duowei-table-pro ≥ 1.4.0)** registers `duowei-view` via the Host API. Users can right-click any table view tab and select "Pin to Homepage" to display live calendars, kanban boards, and progress timelines on their homepage.
 
 ---
 
@@ -122,26 +124,22 @@ Users can build custom widgets directly in JavaScript without creating separate 
 
 ## 📥 Installation
 
-### Method 1: Obsidian Community Plugins (Recommended)
+This fork is not in the Community Plugins directory. Install it by hand or with BRAT.
 
-Once available in the official Obsidian Community Plugins directory:
-1. In Obsidian, go to **Settings → Community plugins**.
-2. Turn off **Restricted mode** and click **Browse**.
-3. Search for **Home Pages**.
-4. Click **Install**, then click **Enable**.
+### Manual
 
-### Method 2: Manual Installation
-
-1. Download the latest release assets from the [GitHub Releases](https://github.com/jepicaju862-lab/home-pages/releases) page:
-   - `main.js`
-   - `manifest.json`
-   - `styles.css`
-2. Locate or create your plugin folder inside your vault:
+1. Build it (`npm install && npm run build`) or download `main.js`, `manifest.json` and `styles.css` from this repository's releases.
+2. Copy the three files into:
    ```text
-   <vault>/.obsidian/plugins/home-pages/
+   <vault>/.obsidian/plugins/home-pages-en/
    ```
-3. Copy the downloaded files into that directory.
-4. Reload Obsidian and enable **Home Pages** in **Settings → Community plugins**.
+3. Reload Obsidian and enable **Home Pages (English)** in **Settings → Community plugins**.
+
+If the original Home Pages is installed, disable it first so the two don't both open on startup.
+
+### BRAT
+
+Once a GitHub release with the three files is published, add `mattrguerra/home-pages-en` as a beta plugin in [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 
 ---
 
@@ -180,9 +178,8 @@ Once available in the official Obsidian Community Plugins directory:
 
 - **100% Local Storage:** All dashboard configurations, layout JSONs, pomodoro records, and habits are stored locally in `data.json`.
 - **Zero Telemetry:** The plugin does not collect usage analytics, telemetry, or user metrics.
-- **Network Requests:** Weather queries are only initiated when a weather-enabled banner is rendered:
-  - CMA Station requests public endpoints without keys.
-  - Open-Meteo and QWeather only connect when explicitly selected and configured.
+- **Network Requests:** Weather queries go to Open-Meteo (no key) only when a weather-enabled banner is rendered. The Feed reader fetches only the feeds you add.
+- **Custom widgets run code:** scripts in your custom widgets folder are executed as JavaScript inside Obsidian. Only put code there that you wrote or have read.
 - **Bundle Integrity:** A fail-closed security gate (`scripts/verify-bundle.mjs`) ensures the distributed bundle contains no dynamic script generation, `eval()`, or `new Function()`.
 
 ---
@@ -222,27 +219,16 @@ npm run build
 
 ## 📋 Release Notes
 
-For detailed changelogs and version release histories, see [RELEASE_NOTES.md](RELEASE_NOTES.md) (or [RELEASE_NOTES.zh-CN.md](RELEASE_NOTES.zh-CN.md)).
+For detailed changelogs and version release histories, see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ---
 
 ## 🤝 Support & Feedback
 
-- **Bug Reports & Feature Requests — [this repository's issue tracker](https://github.com/jepicaju862-lab/home-pages/issues).** Please include your Obsidian version, operating system, and reproduction steps whenever possible.
-- **Questions & Discussion — QQ group `1094620986`.** The group communicates primarily in Simplified Chinese.
-- **Email — <jepicaju862@gmail.com>.** Use email for private reproduction files or inquiries.
-- **Official Website — [peyote.info](https://peyote.info/).**
-
----
-
-## 📬 Contact
-
-- **QQ group:** `1094620986`
-- **Email:** <jepicaju862@gmail.com>
-- **Website:** [peyote.info](https://peyote.info/)
+Issues with the English fork go to [mattrguerra/home-pages-en](https://github.com/mattrguerra/home-pages-en/issues). Issues that also affect the original belong upstream at [jepicaju862-lab/home-pages](https://github.com/jepicaju862-lab/home-pages/issues).
 
 ---
 
 ## 📄 License
 
-This project is licensed under the [GNU General Public License v3.0](LICENSE).
+This project is licensed under the [GNU General Public License v3.0](LICENSE). Original work copyright its upstream author; modifications in this fork are released under the same license.

@@ -1,11 +1,8 @@
 import type { WidgetInstance, WidgetKind } from "../types";
 import { createId } from "../utils/id";
-import { annotationsWidget } from "./annotations";
 import { countdownWidget } from "./countdown";
-import { duoweiWidget } from "./duowei";
 import { habitWidget } from "./habit";
 import { heroWidget } from "./hero";
-import { insightsWidget } from "./insights";
 import { kanbanWidget } from "./kanban";
 import { noteWidget } from "./note";
 import { onThisDayWidget } from "./onthisday";
@@ -15,7 +12,6 @@ import { quoteWidget } from "./quote";
 import { recentWidget } from "./recent";
 import { mediaWidget } from "./media";
 import { statsWidget } from "./stats";
-import { wechatWidget } from "./wechat";
 import type { WidgetDefinition } from "./types";
 
 type AnyWidgetDefinition = WidgetDefinition<Record<string, unknown>>;
@@ -27,21 +23,17 @@ const DEFINITIONS: AnyWidgetDefinition[] = [
   countdownWidget,
   pomodoroWidget,
   quoteWidget,
-  duoweiWidget,
-  annotationsWidget,
-  wechatWidget,
   mediaWidget,
   kanbanWidget,
   habitWidget,
   statsWidget,
   onThisDayWidget,
-  noteWidget,
-  insightsWidget
+  noteWidget
 ];
 
 const BY_KIND = new Map<WidgetKind, AnyWidgetDefinition>(DEFINITIONS.map((definition) => [definition.kind, definition]));
 const BUILTIN_KINDS = new Set<WidgetKind>(BY_KIND.keys());
-/** 第三方注册的组件记录其提供方插件 id，占位卡片据此提示。 */
+/** Widgets registered by other plugins record the provider plugin id, so the placeholder card can name it. */
 const PROVIDERS = new Map<WidgetKind, string>();
 const listeners = new Set<(kind: WidgetKind, registered: boolean) => void>();
 
@@ -61,12 +53,12 @@ export function isBuiltinKind(kind: WidgetKind): boolean {
   return BUILTIN_KINDS.has(kind);
 }
 
-/** kind 只要是非空字符串就保留：第三方组件所属插件未加载时，配置不能丢。 */
+/** Keep any non-empty kind: when a third-party widget's plugin isn't loaded, its config must not be lost. */
 export function isWidgetKind(value: unknown): value is WidgetKind {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** 第三方插件运行时注册组件；返回注销函数。同名 kind 会被覆盖（便于插件热重载）。 */
+/** Lets other plugins register widgets at runtime; returns an unregister function. A kind with the same name is replaced (handy for hot reload). */
 export function registerWidget(definition: AnyWidgetDefinition, provider?: string): () => void {
   if (!isWidgetKind(definition.kind)) throw new Error("Widget kind must be a non-empty string");
   if (BUILTIN_KINDS.has(definition.kind)) throw new Error(`Widget kind "${definition.kind}" is built in and cannot be replaced`);
@@ -100,7 +92,7 @@ export function createWidgetInstance(kind: WidgetKind, overrides: Partial<Widget
   };
 }
 
-/** 把持久化的 config 合并成完整配置对象。 */
+/** Merge a persisted config into a complete config object. */
 export function normalizeWidgetConfig<C = Record<string, unknown>>(widget: WidgetInstance): C {
   const definition = BY_KIND.get(widget.kind);
   if (!definition) return { ...(widget.config ?? {}) } as C;

@@ -1,4 +1,4 @@
-/** 内置组件类型；第三方插件通过 api.registerWidget 注册的 kind 是任意字符串。 */
+/** Built-in widget kinds; kinds registered by other plugins through api.registerWidget can be any string. */
 export type BuiltinWidgetKind =
   | "hero"
   | "recent"
@@ -11,26 +11,22 @@ export type BuiltinWidgetKind =
   | "stats"
   | "onthisday"
   | "note"
-  | "duowei"
-  | "annotations"
-  | "insights"
-  | "wechat"
   | "media";
 
 export type WidgetKind = BuiltinWidgetKind | (string & {});
 
-/** 一个放在首页网格里的组件实例。config 的具体结构由 kind 决定。 */
+/** One widget instance on the homepage grid. The shape of config depends on kind. */
 export interface WidgetInstance {
   id: string;
   kind: WidgetKind;
-  /** 自定义标题；留空用组件默认标题。 */
+  /** Custom title; empty uses the widget's default title. */
   title?: string;
-  /** 列跨度 1..12。 */
+  /** Column span 1..12. */
   w: number;
-  /** 行跨度（行高由全局设置决定）。 */
+  /** Row span (row height comes from the global setting). */
   h: number;
   config: Record<string, unknown>;
-  /** 第三方组件：提供该 kind 的插件 id（用于插件未加载时的占位提示）。 */
+  /** Third-party widget: the plugin id that provides this kind (for the placeholder when it isn't loaded). */
   provider?: string;
 }
 
@@ -44,22 +40,22 @@ export interface HomePagesSettings {
   version: number;
   pages: HomePage[];
   activePageId: string;
-  /** Obsidian 启动完成后自动打开首页。 */
+  /** Open the homepage automatically once Obsidian has started. */
   openOnStartup: boolean;
-  /** 打开首页时使用新标签页（否则复用当前标签页）。 */
+  /** Open the homepage in a new tab (otherwise reuse the current tab). */
   openInNewTab: boolean;
-  /** 网格行高（px）。 */
+  /** Grid row height (px). */
   rowHeight: number;
-  /** 网格间距（px）。 */
+  /** Grid gap (px). */
   gap: number;
-  /** 页面内容最大宽度（px），0 表示不限制。 */
+  /** Maximum content width (px); 0 means no limit. */
   maxWidth: number;
-  /** 只有一个页面时也显示页面标签栏。 */
+  /** Show the page tab bar even when there is only one page. */
   alwaysShowPageTabs: boolean;
-  /** 自定义组件脚本目录（例如 _scripts/home-pages）。 */
+  /** Folder for custom widget scripts (e.g. _scripts/home-pages). */
   customWidgetsFolder: string;
-  /** 新写的自定义组件脚本首次加载成功时，自动放到当前首页。 */
+  /** When a new custom widget script first loads successfully, add it to the current homepage. */
   autoAddCustomWidgets: boolean;
-  /** 已经处理过“首次加载”的自定义组件 kind，避免删掉卡片后改脚本又被加回来。 */
+  /** Custom widget kinds already handled on first load, so deleting a card and then editing the script doesn't add it back. */
   seenCustomWidgetKinds: string[];
 }
