@@ -11,9 +11,9 @@ type SettingApp = { setting?: { open: () => void; openTabById: (id: string) => v
 
 export default class HomePagesPlugin extends Plugin {
   settings: HomePagesSettings = { ...DEFAULT_SETTINGS, pages: [createDefaultPage()] };
-  /** 对外 API：其他插件用 app.plugins.plugins["home-pages"].api 注册自己的首页组件。 */
+  /** Public API: other plugins use app.plugins.plugins["home-pages-en"].api to register their own homepage widgets. */
   api: HomePagesApi = createApi(this);
-  /** 自定义脚本组件管理器：负责扫描指定目录、热重载与示例生成。 */
+  /** Custom script widget manager: scans the folder, hot-reloads, generates the example. */
   readonly customWidgetManager = new CustomWidgetManager(this);
   private saveTimer: number | null = null;
   private pendingSave: Promise<void> | null = null;
@@ -21,15 +21,15 @@ export default class HomePagesPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
-    // 番茄时钟：恢复上次仍在运行的计时（首页没打开也会到点提醒）。
+    // Pomodoro: resume a timer that was still running (it alerts on time even if the homepage isn't open).
     resumePomodoroTimers(this);
 
     this.registerView(VIEW_TYPE_HOME, (leaf) => new HomeView(leaf, this));
-    this.addRibbonIcon("home", "打开首页", () => void this.openHome());
-    this.addCommand({ id: "open-home", name: "打开首页", callback: () => void this.openHome() });
+    this.addRibbonIcon("home", "Open homepage", () => void this.openHome());
+    this.addCommand({ id: "open-home", name: "Open homepage", callback: () => void this.openHome() });
     this.addCommand({
       id: "toggle-edit-layout",
-      name: "编辑首页布局",
+      name: "Edit homepage layout",
       checkCallback: (checking) => {
         const view = this.getActiveHomeView();
         if (!view) return false;
@@ -39,7 +39,7 @@ export default class HomePagesPlugin extends Plugin {
     });
     this.addCommand({
       id: "next-page",
-      name: "切换到下一个首页页面",
+      name: "Switch to the next homepage page",
       checkCallback: (checking) => {
         const view = this.getActiveHomeView();
         if (!view || this.settings.pages.length < 2) return false;
@@ -52,22 +52,17 @@ export default class HomePagesPlugin extends Plugin {
       }
     });
     this.addCommand({
-      id: "add-source-widgets",
-      name: "把「待办与日程 / 批注与复习 / 微信收件」加入当前首页",
-      callback: () => void this.addSourceWidgets()
-    });
-    this.addCommand({
       id: "paste-custom-widget",
-      name: "粘贴代码新建自定义组件",
+      name: "New custom widget from pasted code",
       callback: () => new PasteWidgetModal(this.app, this).open()
     });
     this.addCommand({
       id: "delete-custom-widget",
-      name: "删除自定义组件",
+      name: "Delete a custom widget",
       callback: () => {
         const widgets = this.customWidgetManager.getLoadedWidgets();
         if (widgets.length === 0) {
-          new Notice("当前没有已载入的自定义组件");
+          new Notice("No custom widgets are loaded");
           return;
         }
         if (widgets.length === 1) {
@@ -81,8 +76,8 @@ export default class HomePagesPlugin extends Plugin {
     });
     this.addSettingTab(new HomePagesSettingTab(this.app, this));
 
-    // 通知晚于本插件加载 / 正在监听的插件：可以注册组件了。
-    (this.app.workspace as unknown as { trigger(name: string, ...data: unknown[]): void }).trigger("home-pages:ready", this.api);
+    // Tell plugins that load later or are listening: widgets can be registered now.
+    (this.app.workspace as unknown as { trigger(name: string, ...data: unknown[]): void }).trigger("home-pages-en:ready", this.api);
 
     this.customWidgetManager.registerWatcher();
     this.app.workspace.onLayoutReady(async () => {
@@ -103,14 +98,14 @@ export default class HomePagesPlugin extends Plugin {
     }
   }
 
-  // ---- 设置 ----------------------------------------------------------------
+  // ---- Settings ----------------------------------------------------------------
 
   async loadSettings(): Promise<void> {
     const raw = (await this.loadData()) as unknown;
     this.settings = sanitizeSettings(raw);
   }
 
-  /** 合并短时间内的多次保存，避免拖拽/打卡时频繁写盘。 */
+  /** Coalesce saves in quick succession so dragging / habit check-ins don't hammer the disk. */
   saveSettings(): Promise<void> {
     if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
     if (!this.pendingSave) {
@@ -139,28 +134,13 @@ export default class HomePagesPlugin extends Plugin {
     return pages[0];
   }
 
-  /** 老布局升级：把三个数据源组件补到当前页（已存在的跳过）。 */
-  async addSourceWidgets(): Promise<void> {
-    const page = this.getActivePage();
-    const wanted: Array<[WidgetKind, string]> = [["duowei", "待办与日程"], ["annotations", "批注与复习"], ["wechat", "微信收件"]];
-    let added = 0;
-    for (const [kind, title] of wanted) {
-      if (page.widgets.some((widget) => widget.kind === kind)) continue;
-      page.widgets.push(createWidgetInstance(kind, { w: 6, h: 7, title }));
-      added += 1;
-    }
-    await this.saveSettings();
-    this.refreshViews();
-    new Notice(added > 0 ? `已加入 ${added} 个组件，可在“编辑布局”里调整位置` : "这三个组件已经在当前页上了");
-  }
-
   openSettings(): void {
     const setting = (this.app as unknown as SettingApp).setting;
     setting?.open();
     setting?.openTabById(this.manifest.id);
   }
 
-  // ---- 视图 ----------------------------------------------------------------
+  // ---- Views ----------------------------------------------------------------
 
   getHomeLeaves(): WorkspaceLeaf[] {
     return this.app.workspace.getLeavesOfType(VIEW_TYPE_HOME);

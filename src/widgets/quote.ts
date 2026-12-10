@@ -10,13 +10,13 @@ export interface QuoteConfig extends Record<string, unknown> {
 }
 
 const BUILTIN_QUOTES = [
-  "慢慢来，比较快。",
-  "种一棵树最好的时间是十年前，其次是现在。",
-  "日拱一卒，功不唐捐。",
-  "把简单的事做到极致，就是不简单。",
-  "不积跬步，无以至千里。",
-  "记录是为了更好地遗忘，也为了更好地记起。",
-  "今天也要好好生活呀。"
+  "Slow is smooth, and smooth is fast.",
+  "The best time to plant a tree was twenty years ago. The second best time is now.",
+  "Small steps, every day.",
+  "Doing simple things extremely well is not simple.",
+  "A journey of a thousand miles begins with a single step.",
+  "We write things down to forget them well, and to remember them better.",
+  "Take good care of yourself today."
 ];
 
 const DEFAULTS: QuoteConfig = { source: "", mode: "daily", quotes: [] };
@@ -38,14 +38,14 @@ async function loadQuotes(ctx: { app: App; config: QuoteConfig }): Promise<{ lin
       }
     }
   }
-  if (config.quotes.length > 0) return { lines: config.quotes, label: "自定义语录" };
-  return { lines: BUILTIN_QUOTES, label: "内置语录" };
+  if (config.quotes.length > 0) return { lines: config.quotes, label: "Custom quotes" };
+  return { lines: BUILTIN_QUOTES, label: "Built-in quotes" };
 }
 
 export const quoteWidget: WidgetDefinition<QuoteConfig> = {
   kind: "quote",
-  name: "每日一言",
-  description: "从指定笔记（一行一条）或自定义列表中每天挑一句。",
+  name: "Quote of the day",
+  description: "Picks a line each day from a note (one per line) or a custom list.",
   icon: "quote",
   accent: "#16a34a",
   defaultSize: { w: 4, h: 3 },
@@ -66,7 +66,7 @@ export const quoteWidget: WidgetDefinition<QuoteConfig> = {
     let index = ctx.config.mode === "random" ? Math.floor(Math.random() * lines.length) : dayOfYear() % lines.length;
     text.setText(lines[index]);
     const footer = wrap.createDiv({ cls: "hp-quote-footer" });
-    const shuffle = footer.createEl("button", { cls: "clickable-icon hp-quote-shuffle", attr: { "aria-label": "换一条", type: "button" } });
+    const shuffle = footer.createEl("button", { cls: "clickable-icon hp-quote-shuffle", attr: { "aria-label": "Another one", type: "button" } });
     setIcon(shuffle, "shuffle");
     shuffle.addEventListener("click", () => {
       if (lines.length <= 1) return;
@@ -82,20 +82,20 @@ export const quoteWidget: WidgetDefinition<QuoteConfig> = {
   renderSettings(container, ctx) {
     const { config } = ctx;
     addPathSetting(container, ctx.app, {
-      name: "语录来源笔记",
-      desc: "一行一条语录（列表符号会自动去掉）。留空则使用下方自定义语录或内置语录。",
+      name: "Source note",
+      desc: "One quote per line (list markers are stripped). Leave empty to use the custom or built-in quotes below.",
       value: config.source,
       suggest: { files: true, extensions: ["md"] },
       onChange: (value) => ctx.update({ source: value })
     });
-    new Setting(container).setName("选取方式")
+    new Setting(container).setName("Selection")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ daily: "每天固定一条", random: "每次打开随机" })
+        .addOptions({ daily: "Same one all day", random: "Random each time" })
         .setValue(config.mode)
         .onChange((value) => ctx.update({ mode: value === "random" ? "random" : "daily" })));
     addTextareaSetting(container, {
-      name: "自定义语录",
-      desc: "一行一条；来源笔记为空时使用。",
+      name: "Custom quotes",
+      desc: "One per line; used when no source note is set.",
       value: config.quotes.join("\n"),
       rows: 6,
       onChange: (value) => ctx.update({ quotes: toStringList(value, 500) })

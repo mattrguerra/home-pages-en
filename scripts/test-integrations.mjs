@@ -1,5 +1,5 @@
-// 把集成测试与 obsidian 桩一起打包后在 Node 里运行（不需要启动 Obsidian）。
-//   HOME_PAGES_TEST_VAULT=<含测试数据的库路径> node scripts/test-integrations.mjs
+// Bundle the integration tests with the obsidian stub and run them in Node (no Obsidian needed).
+//   node scripts/test-integrations.mjs
 import esbuild from "esbuild";
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";

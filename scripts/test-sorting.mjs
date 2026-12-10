@@ -119,7 +119,7 @@ try {
     await drag(`${card("a")} .hp-card-title`, card("b"), 0.8, 0.5);
     assert.equal(await order(), "abcd");
     await page.evaluate(() => window.fixture.editing(true));
-    await start(`${card("a")} button[aria-label="增加宽度"]`);
+    await start(`${card("a")} button[aria-label="Wider"]`);
     await move(point(await rect(card("b")), 0.8));
     assert.equal(await page.locator(".is-dragging").count(), 0);
     await page.mouse.up();
@@ -208,7 +208,7 @@ try {
     await page.mouse.move(handle.x, handle.y);
     await page.mouse.down();
     await page.mouse.move(handle.x + col * 2 + 4, handle.y + row + 4, { steps: 8 });
-    assert.equal(await page.locator(".hp-card-size-badge").textContent(), "6 列 × 5 行");
+    assert.equal(await page.locator(".hp-card-size-badge").textContent(), "6 cols × 5 rows");
     assert.equal(await page.locator(`${card("a")}`).getAttribute("data-w"), "6");
     await page.mouse.up();
     assert.equal(await sizes(), "6x5 4x4 4x4 4x4");

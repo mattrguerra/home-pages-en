@@ -1,7 +1,7 @@
 import { App, Setting, setIcon } from "obsidian";
 import { PathSuggest, PathSuggestOptions } from "./PathSuggest";
 
-/** 带库内路径联想的文本设置项。 */
+/** Text setting with vault path suggestions. */
 export function addPathSetting(
   container: HTMLElement,
   app: App,
@@ -12,7 +12,7 @@ export function addPathSetting(
     placeholder?: string;
     suggest?: PathSuggestOptions;
     onChange: (value: string) => void;
-    /** 选中联想项或输入框失焦时触发（适合做一次性的重载 / 刷新，避免逐字重绘）。 */
+    /** Fires when a suggestion is picked or the input loses focus (good for one-off reloads, avoids redrawing on every keystroke). */
     onCommit?: (value: string) => void;
   }
 ): Setting {
@@ -22,7 +22,7 @@ export function addPathSetting(
     text.setValue(options.value).onChange((value) => options.onChange(value.trim()));
     if (options.placeholder) text.setPlaceholder(options.placeholder);
     text.inputEl.addClass("hp-setting-input-wide");
-    // 选中联想项时 PathSuggest 会触发 input 事件，TextComponent 的 onChange 随之生效。
+    // Picking a suggestion makes PathSuggest fire an input event, so the TextComponent's onChange runs.
     new PathSuggest(app, text.inputEl, {
       ...options.suggest,
       onSelect: (path) => {
@@ -37,7 +37,7 @@ export function addPathSetting(
   return setting;
 }
 
-/** 日期设置项（原生 date 输入框，值为 YYYY-MM-DD）。 */
+/** Date setting (native date input, value YYYY-MM-DD). */
 export function addDateSetting(
   container: HTMLElement,
   options: { name: string; desc?: string; value: string; onChange: (value: string) => void }
@@ -67,7 +67,7 @@ export function addNumberSetting(
   return setting;
 }
 
-/** 多行文本设置项（一行一项的列表编辑）。 */
+/** Multi-line text setting (one item per line). */
 export function addTextareaSetting(
   container: HTMLElement,
   options: { name: string; desc?: string; value: string; placeholder?: string; rows?: number; onChange: (value: string) => void }
@@ -83,13 +83,13 @@ export function addTextareaSetting(
   return setting;
 }
 
-/** lucide 图标名输入框，右侧实时预览。 */
+/** Lucide icon name input with a live preview on the right. */
 export function addIconSetting(
   container: HTMLElement,
   options: { name: string; desc?: string; value: string; onChange: (value: string) => void }
 ): Setting {
   const setting = new Setting(container).setName(options.name);
-  setting.setDesc(options.desc ?? "lucide 图标名，例如 file-text / folder / star / calendar");
+  setting.setDesc(options.desc ?? "Lucide icon name, e.g. file-text / folder / star / calendar");
   const preview = setting.controlEl.createSpan({ cls: "hp-icon-preview" });
   const paint = (name: string): void => {
     preview.empty();

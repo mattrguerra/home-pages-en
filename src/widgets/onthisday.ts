@@ -1,5 +1,5 @@
 import { Setting, setIcon } from "obsidian";
-import { firstIsoDateString } from "../utils/date";
+import { MONTH_LABELS, firstIsoDateString } from "../utils/date";
 import { isExcluded, isInScope } from "../utils/vault";
 import { addNumberSetting, addPathSetting, addTextareaSetting } from "../ui/settingHelpers";
 import { WidgetDefinition, clampInt, normalizeWith, toStringList } from "./types";
@@ -8,11 +8,11 @@ export interface OnThisDayConfig extends Record<string, unknown> {
   limit: number;
   folder: string;
   excludeFolders: string[];
-  /** 依次尝试的 frontmatter 日期字段。 */
+  /** Frontmatter date fields to try, in order. */
   dateFields: string[];
-  /** 文件名里含 YYYY-MM-DD 时用它当创建日期（日记很常见）。 */
+  /** If the file name contains YYYY-MM-DD, use it as the creation date (common for daily notes). */
   useFilenameDate: boolean;
-  /** 都没有时退回文件系统创建时间。 */
+  /** If neither exists, fall back to the file system creation time. */
   fallbackCtime: boolean;
 }
 
@@ -20,15 +20,15 @@ const DEFAULTS: OnThisDayConfig = {
   limit: 6,
   folder: "",
   excludeFolders: [],
-  dateFields: ["created", "date", "创建", "创建日期"],
+  dateFields: ["created", "date"],
   useFilenameDate: true,
   fallbackCtime: true
 };
 
 export const onThisDayWidget: WidgetDefinition<OnThisDayConfig> = {
   kind: "onthisday",
-  name: "那年今日",
-  description: "往年同月同日创建的笔记，回顾当年的自己。",
+  name: "On this day",
+  description: "Notes created on this date in past years.",
   icon: "calendar-clock",
   accent: "#db2777",
   defaultSize: { w: 7, h: 4 },
@@ -48,7 +48,7 @@ export const onThisDayWidget: WidgetDefinition<OnThisDayConfig> = {
     const mm = String(now.getMonth() + 1).padStart(2, "0");
     const dd = String(now.getDate()).padStart(2, "0");
     const thisYear = now.getFullYear();
-    ctx.setSubtitle(`${now.getMonth() + 1}月${now.getDate()}日`);
+    ctx.setSubtitle(`${MONTH_LABELS[now.getMonth()]} ${now.getDate()}`);
 
     const items = app.vault.getMarkdownFiles()
       .filter((file) => isInScope(file, config.folder) && !isExcluded(file, config.excludeFolders))
@@ -66,7 +66,7 @@ export const onThisDayWidget: WidgetDefinition<OnThisDayConfig> = {
 
     const list = body.createDiv({ cls: "hp-list" });
     if (items.length === 0) {
-      list.createDiv({ cls: "hp-empty", text: "往年的今天还没有笔记" });
+      list.createDiv({ cls: "hp-empty", text: "No notes from this date in past years" });
       return;
     }
     for (const { file, iso } of items) {
@@ -76,37 +76,37 @@ export const onThisDayWidget: WidgetDefinition<OnThisDayConfig> = {
       setIcon(badge.createSpan({ cls: "hp-list-year-icon" }), "calendar");
       badge.createSpan({ text: String(year) });
       row.createDiv({ cls: "hp-list-title", text: file.basename });
-      row.createSpan({ cls: "hp-list-meta", text: `${thisYear - year} 年前` });
+      row.createSpan({ cls: "hp-list-meta", text: `${thisYear - year} yr ago` });
       row.addEventListener("click", (event) => void ctx.openPath(file.path, { event }));
     }
   },
 
   renderSettings(container, ctx) {
     const { config } = ctx;
-    addNumberSetting(container, { name: "显示条数", value: config.limit, min: 1, max: 50, onChange: (value) => ctx.update({ limit: value }) });
+    addNumberSetting(container, { name: "Number of items", value: config.limit, min: 1, max: 50, onChange: (value) => ctx.update({ limit: value }) });
     addPathSetting(container, ctx.app, {
-      name: "限定文件夹",
-      desc: "留空为全库。",
+      name: "Only this folder",
+      desc: "Leave empty for the whole vault.",
       value: config.folder,
       suggest: { files: false, folders: true },
       onChange: (value) => ctx.update({ folder: value })
     });
     addTextareaSetting(container, {
-      name: "排除文件夹",
+      name: "Excluded folders",
       value: config.excludeFolders.join("\n"),
       rows: 2,
       onChange: (value) => ctx.update({ excludeFolders: toStringList(value) })
     });
     addTextareaSetting(container, {
-      name: "创建日期字段",
-      desc: "frontmatter 中依次尝试的字段名，一行一个。",
+      name: "Creation date fields",
+      desc: "Frontmatter field names to try in order, one per line.",
       value: config.dateFields.join("\n"),
       rows: 3,
       onChange: (value) => ctx.update({ dateFields: toStringList(value, 10) })
     });
-    new Setting(container).setName("识别文件名中的日期").setDesc("如 2024-09-14.md 视为该日创建。")
+    new Setting(container).setName("Read dates from file names").setDesc("E.g. 2024-09-14.md counts as created that day.")
       .addToggle((toggle) => toggle.setValue(config.useFilenameDate).onChange((value) => ctx.update({ useFilenameDate: value })));
-    new Setting(container).setName("回退到文件创建时间").setDesc("没有日期字段时使用文件系统 ctime（同步后可能不准）。")
+    new Setting(container).setName("Fall back to file creation time").setDesc("Uses the file system ctime when there's no date field (can be wrong after syncing).")
       .addToggle((toggle) => toggle.setValue(config.fallbackCtime).onChange((value) => ctx.update({ fallbackCtime: value })));
   }
 };

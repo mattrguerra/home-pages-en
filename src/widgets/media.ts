@@ -22,10 +22,6 @@ export interface MediaConfig extends Record<string, unknown> {
   channel: string;
   navStyle: NavStyle;
   limit: number;
-  qiushiUrl: string;
-  zjxcUrl: string;
-  showQiushi: boolean;
-  showZjxc: boolean;
   customFeeds: CustomFeed[];
   clipFolder: string;
   showClipper: boolean;
@@ -35,18 +31,14 @@ const DEFAULTS: MediaConfig = {
   channel: "all",
   navStyle: "dropdown",
   limit: 20,
-  qiushiUrl: "https://www.qstheory.cn/20251231/2d916da295774130ac2fb223fd208895/c.html",
-  zjxcUrl: "https://zjnews.zjol.com.cn/zjxc/",
-  showQiushi: true,
-  showZjxc: true,
   customFeeds: [],
-  clipFolder: "主流媒体",
+  clipFolder: "Clippings",
   showClipper: true
 };
 
 export interface MediaItem {
   id: string;
-  sourceKey: "qiushi" | "zjxc" | "custom";
+  sourceKey: "custom";
   sourceName: string;
   category?: string;
   title: string;
@@ -65,7 +57,6 @@ export interface MediaItem {
 export interface MediaData {
   ready: boolean;
   items: MediaItem[];
-  qiushiIssue?: string;
   fetchedAt: number;
   error?: string;
 }
@@ -74,175 +65,26 @@ export interface MediaData {
 const cacheStore = new Map<string, MediaData>();
 const CACHE_TTL_MS = 60 * 60 * 1000; // 60 minutes
 
-/** 抓取网络文本，配置桌面浏览器 UA */
+/** Fetch text over the network with a desktop browser user agent */
 async function fetchText(url: string): Promise<string> {
   const response = await requestUrl({
     url,
     headers: {
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
+      "Accept-Language": "en-US,en;q=0.9"
     }
   });
   return response.text;
 }
 
-// ---- 求是杂志解析 ------------------------------------------------------------
-
-export interface QiushiIssueRef {
-  title: string;
-  url: string;
-  issueNumber: number;
-}
-
-/** 解析求是年度目录页中的所有期号链接 */
-export function parseQiushiCatalog(html: string, baseUrl = "https://www.qstheory.cn"): QiushiIssueRef[] {
-  const issues: QiushiIssueRef[] = [];
-  const regex = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(html)) !== null) {
-    let url = match[1].trim();
-    if (!url) continue;
-    if (url.startsWith("//")) url = "https:" + url;
-    else if (url.startsWith("/")) url = baseUrl + url;
-
-    const rawText = match[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    const issueMatch = rawText.match(/《?求是》?\s*(\d{4}年第(\d+)期)/);
-    if (issueMatch) {
-      issues.push({
-        title: `《求是》${issueMatch[1]}`,
-        url,
-        issueNumber: parseInt(issueMatch[2], 10)
-      });
-    }
-  }
-
-  issues.sort((a, b) => b.issueNumber - a.issueNumber);
-  return issues;
-}
-
-/** 解析求是单期页面中的文章列表 */
-export function parseQiushiIssueArticles(html: string, issueTitle = "求是杂志", baseUrl = "https://www.qstheory.cn"): MediaItem[] {
-  const pRegex = /<p[^>]*>([\s\S]*?)<\/p>/gi;
-  const articles: MediaItem[] = [];
-  let pMatch: RegExpExecArray | null;
-  let index = 0;
-
-  while ((pMatch = pRegex.exec(html)) !== null) {
-    const pContent = pMatch[1];
-    const linkMatch = pContent.match(/<a[^>]+href="([^"]*\/c\.html)"[^>]*>([\s\S]*?)<\/a>/i);
-    if (!linkMatch) continue;
-
-    let url = linkMatch[1].trim();
-    if (url.startsWith("//")) url = "https:" + url;
-    else if (url.startsWith("/")) url = baseUrl + url;
-    const rawTitle = linkMatch[2];
-
-    // 提取专栏（如深度调研、求是专访、文化中国、学习问答、党员来信等）
-    let column = "";
-    const spanColMatch = rawTitle.match(/<span[^>]*>([\s\S]*?)<\/span>/i);
-    if (spanColMatch) {
-      const candidate = spanColMatch[1].replace(/<[^>]+>/g, "").replace(/[/／\s]/g, "").trim();
-      if (candidate.length >= 2 && candidate.length <= 10) column = candidate;
-    }
-    if (!column) {
-      const parenColMatch = pContent.match(/（(党员来信|党刊精选|干部谈体会|思想纵横|思想理论)）/i);
-      if (parenColMatch) column = parenColMatch[1];
-    }
-
-    // 提取作者：先剥离链接以避免匹配 href 中的斜杠
-    const afterLinks = pContent.replace(/<a[\s\S]*?<\/a>/gi, "");
-    let author = "";
-    const authorMatch = afterLinks.match(/[/／]\s*([^<>\n\r]+)/);
-    if (authorMatch) {
-      author = authorMatch[1].replace(/<[^>]+>/g, "").replace(/&[a-z]+;/gi, " ").trim();
-      if (author.length > 40) author = author.slice(0, 40) + "…";
-    }
-
-    // 清理主标题
-    let title = rawTitle.replace(/<[^>]+>/g, "").replace(/&[a-z]+;/gi, " ").replace(/\s+/g, " ").trim();
-    if (column) {
-      title = title.replace(new RegExp(`^${column}\\s*[/／]?\\s*`, "i"), "");
-    }
-    title = title.replace(/^(深度调研|求是专访|文化中国|学习问答|统计图表)\s*[/／]\s*/, "").trim();
-
-    if (!title || title === "扫描二维码分享到手机" || title === "【网站声明】") continue;
-
-    // 解析日期，例如 URL 中 /20260915/...
-    const dateMatch = url.match(/\/(\d{4})(\d{2})(\d{2})\//);
-    const date = dateMatch ? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}` : "";
-    const timestamp = dateMatch ? new Date(`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`).getTime() : Date.now() - index * 60000;
-
-    index += 1;
-    articles.push({
-      id: `qiushi:${url}`,
-      sourceKey: "qiushi",
-      sourceName: "求是杂志",
-      title,
-      author: author || undefined,
-      column: column || undefined,
-      issue: issueTitle,
-      date,
-      timestamp,
-      url
-    });
-  }
-
-  return articles;
-}
-
-// ---- 浙江宣传解析 ------------------------------------------------------------
-
-/** 解析浙江宣传专栏文章列表 */
-export function parseZjxcArticles(html: string, baseUrl = "https://zjnews.zjol.com.cn"): MediaItem[] {
-  const items: MediaItem[] = [];
-  const regex = /<li class="listLi">[\s\S]*?<span class="listSpan">([\s\S]*?)<\/span>[\s\S]*?<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/li>/gi;
-  let match: RegExpExecArray | null;
-  let index = 0;
-
-  while ((match = regex.exec(html)) !== null) {
-    const rawDate = match[1].replace(/\s+/g, " ").trim();
-    let url = match[2].trim();
-    if (url.startsWith("//")) url = "https:" + url;
-    else if (url.startsWith("/")) url = baseUrl + url;
-
-    let title = match[3].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-    title = title.replace(/^浙江宣传\s*[|｜]\s*/, "").trim();
-    if (!title) continue;
-
-    // 解析日期如 "2026年09月14日11时" -> timestamp
-    let timestamp = Date.now() - index * 60000;
-    const dateMatch = rawDate.match(/(\d{4})年(\d{2})月(\d{2})日(?:(\d{2})时)?/);
-    let dateStr = rawDate;
-    if (dateMatch) {
-      dateStr = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}` + (dateMatch[4] ? ` ${dateMatch[4]}:00` : "");
-      timestamp = new Date(`${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T${dateMatch[4] || "00"}:00:00`).getTime();
-    }
-
-    index += 1;
-    items.push({
-      id: `zjxc:${url}`,
-      sourceKey: "zjxc",
-      sourceName: "浙江宣传",
-      title,
-      column: "时评",
-      date: dateStr,
-      timestamp: Number.isFinite(timestamp) ? timestamp : Date.now() - index * 60000,
-      url
-    });
-  }
-
-  return items;
-}
-
-// ---- 通用 RSS / Atom 解析 ---------------------------------------------------
+// ---- Generic RSS / Atom parsing ---------------------------------------------------
 
 export interface ParseRssOptions {
   category?: string;
 }
 
-/** 正则兜底解析 RSS / Atom（在缺少 DOMParser 的测试环境或格式有瑕疵的 XML 下保障鲁棒性） */
+/** Regex fallback for RSS / Atom (for test environments without DOMParser, or slightly malformed XML) */
 export function parseRssWithRegex(xmlText: string, feedName: string, options?: ParseRssOptions): MediaItem[] {
   const items: MediaItem[] = [];
   const category = options?.category;
@@ -280,16 +122,16 @@ export function parseRssWithRegex(xmlText: string, feedName: string, options?: P
       const timestamp = pubDate ? Date.parse(pubDate) : Date.now();
       const dateStr = Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : "";
 
-      // 提取 enclosure 音频/视频与缩略图
+      // extract enclosure audio/video and thumbnail
       const encMatch = rawItem.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*type=["']([^"']+)["']/i)
         || rawItem.match(/<enclosure[^>]+type=["']([^"']+)["'][^>]*url=["']([^"']+)["']/i);
       const encUrl = encMatch ? (encMatch[1].startsWith("http") ? encMatch[1] : encMatch[2]) : "";
       const encType = encMatch ? (encMatch[1].startsWith("http") ? encMatch[2] : encMatch[1]) : "";
 
       let mediaType: "article" | "audio" | "video" = "article";
-      if (encType.startsWith("audio/") || encUrl.match(/\.(mp3|m4a|aac|ogg)(\?.*)?$/i) || category?.includes("播客") || category?.includes("音频") || feedName.includes("播客")) {
+      if (encType.startsWith("audio/") || encUrl.match(/\.(mp3|m4a|aac|ogg)(\?.*)?$/i) || /podcast|audio/i.test(category ?? "") || /podcast/i.test(feedName)) {
         mediaType = "audio";
-      } else if (encType.startsWith("video/") || encUrl.match(/\.(mp4|mkv|webm)(\?.*)?$/i) || link.includes("bilibili.com") || link.includes("youtube.com") || category?.includes("视频")) {
+      } else if (encType.startsWith("video/") || encUrl.match(/\.(mp4|mkv|webm)(\?.*)?$/i) || link.includes("bilibili.com") || link.includes("youtube.com") || /video/i.test(category ?? "")) {
         mediaType = "video";
       }
 
@@ -361,9 +203,9 @@ export function parseRssWithRegex(xmlText: string, feedName: string, options?: P
       const dateStr = Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : "";
 
       let mediaType: "article" | "audio" | "video" = "article";
-      if (category?.includes("播客") || category?.includes("音频") || feedName.includes("播客")) {
+      if (/podcast|audio/i.test(category ?? "") || /podcast/i.test(feedName)) {
         mediaType = "audio";
-      } else if (link.includes("bilibili.com") || link.includes("youtube.com") || category?.includes("视频")) {
+      } else if (link.includes("bilibili.com") || link.includes("youtube.com") || /video/i.test(category ?? "")) {
         mediaType = "video";
       }
 
@@ -394,7 +236,7 @@ export function parseRssWithRegex(xmlText: string, feedName: string, options?: P
   return items;
 }
 
-/** 解析通用 RSS 2.0 / Atom 订阅源 */
+/** Parse a generic RSS 2.0 / Atom feed */
 export function parseRssArticles(xmlText: string, feedName: string, options?: ParseRssOptions): MediaItem[] {
   const category = options?.category;
   if (typeof DOMParser !== "undefined") {
@@ -419,7 +261,7 @@ export function parseRssArticles(xmlText: string, feedName: string, options?: Pa
               || "";
             const desc = el.querySelector("description")?.textContent?.replace(/<[^>]+>/g, "").slice(0, 150) ?? "";
 
-            // 提取 RSS 中的全文（如 WeWe RSS / Feeddd 的 content:encoded 或 content）
+            // extract full text from the feed (content:encoded or content)
             const encodedNode = Array.from(el.children).find((c) => c.localName === "encoded" || c.tagName.toLowerCase().endsWith(":encoded") || c.tagName.toLowerCase() === "content");
             const fullHtml = encodedNode?.textContent?.trim() || "";
 
@@ -432,9 +274,9 @@ export function parseRssArticles(xmlText: string, feedName: string, options?: Pa
             const encUrl = enclosure?.getAttribute("url") || "";
 
             let mediaType: "article" | "audio" | "video" = "article";
-            if (encType.startsWith("audio/") || encUrl.match(/\.(mp3|m4a|aac|ogg)(\?.*)?$/i) || category?.includes("播客") || category?.includes("音频") || feedName.includes("播客")) {
+            if (encType.startsWith("audio/") || encUrl.match(/\.(mp3|m4a|aac|ogg)(\?.*)?$/i) || /podcast|audio/i.test(category ?? "") || /podcast/i.test(feedName)) {
               mediaType = "audio";
-            } else if (encType.startsWith("video/") || encUrl.match(/\.(mp4|mkv|webm)(\?.*)?$/i) || link.includes("bilibili.com") || link.includes("youtube.com") || category?.includes("视频")) {
+            } else if (encType.startsWith("video/") || encUrl.match(/\.(mp4|mkv|webm)(\?.*)?$/i) || link.includes("bilibili.com") || link.includes("youtube.com") || /video/i.test(category ?? "")) {
               mediaType = "video";
             }
 
@@ -494,9 +336,9 @@ export function parseRssArticles(xmlText: string, feedName: string, options?: Pa
           const dateStr = Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : "";
 
           let mediaType: "article" | "audio" | "video" = "article";
-          if (category?.includes("播客") || category?.includes("音频") || feedName.includes("播客")) {
+          if (/podcast|audio/i.test(category ?? "") || /podcast/i.test(feedName)) {
             mediaType = "audio";
-          } else if (link.includes("bilibili.com") || link.includes("youtube.com") || category?.includes("视频")) {
+          } else if (link.includes("bilibili.com") || link.includes("youtube.com") || /video/i.test(category ?? "")) {
             mediaType = "video";
           }
 
@@ -533,18 +375,17 @@ export function parseRssArticles(xmlText: string, feedName: string, options?: Pa
   return parseRssWithRegex(xmlText, feedName, options);
 }
 
-// ---- 数据加载与综合调度 ----------------------------------------------------
+// ---- Data loading and scheduling ----------------------------------------------------
 
-// 单订阅源独立内存缓存
+// per-feed in-memory cache
 interface FeedCacheEntry {
   items: MediaItem[];
   fetchedAt: number;
 }
 const feedCacheStore = new Map<string, FeedCacheEntry>();
-const FEED_CACHE_TTL_MS = 30 * 60 * 1000; // 30 分钟独立源缓存
+const FEED_CACHE_TTL_MS = 30 * 60 * 1000; // 30-minute per-feed cache
 
 const DISK_CACHE_FILE = "media-cache.json";
-const qiushiIssueStore = new Map<string, string>();
 let isDiskCacheLoaded = false;
 let diskSaveTimer: number | null = null;
 
@@ -567,19 +408,18 @@ function stripItemForCache(item: MediaItem): MediaItem {
   };
 }
 
-/** 从 .obsidian/plugins/home-pages/media-cache.json 加载持久化磁盘缓存，恢复 0ms 本地冷启动体验 */
+/** Load the persisted disk cache from .obsidian/plugins/home-pages-en/media-cache.json for an instant cold start */
 export async function loadDiskCache(app: App): Promise<void> {
   try {
     if (!app?.vault?.adapter) return;
     const configDir = app.vault.configDir;
     if (!configDir) return;
-    const cachePath = normalizePath(`${configDir}/plugins/home-pages/${DISK_CACHE_FILE}`);
+    const cachePath = normalizePath(`${configDir}/plugins/home-pages-en/${DISK_CACHE_FILE}`);
     if (!(await app.vault.adapter.exists(cachePath))) return;
 
     const text = await app.vault.adapter.read(cachePath);
     const parsed = JSON.parse(text) as {
       feedCache?: Array<[string, FeedCacheEntry]>;
-      qiushiIssues?: Array<[string, string]>;
       lastMediaData?: Record<string, MediaData>;
     };
 
@@ -587,13 +427,6 @@ export async function loadDiskCache(app: App): Promise<void> {
       for (const [url, entry] of parsed.feedCache) {
         if (url && entry?.items && !feedCacheStore.has(url)) {
           feedCacheStore.set(url, entry);
-        }
-      }
-    }
-    if (Array.isArray(parsed.qiushiIssues)) {
-      for (const [key, issue] of parsed.qiushiIssues) {
-        if (key && issue && !qiushiIssueStore.has(key)) {
-          qiushiIssueStore.set(key, issue);
         }
       }
     }
@@ -605,17 +438,17 @@ export async function loadDiskCache(app: App): Promise<void> {
       }
     }
   } catch (err) {
-    console.warn("Home Pages: 加载媒体磁盘缓存失败", err);
+    console.warn("Home Pages: failed to load the feed disk cache", err);
   }
 }
 
-/** 立即写入持久化磁盘缓存 */
+/** Write the disk cache now */
 export async function saveDiskCacheNow(app: App): Promise<void> {
   try {
     if (!app?.vault?.adapter) return;
     const configDir = app.vault.configDir;
     if (!configDir) return;
-    const cacheFolder = normalizePath(`${configDir}/plugins/home-pages`);
+    const cacheFolder = normalizePath(`${configDir}/plugins/home-pages-en`);
     const cachePath = normalizePath(`${cacheFolder}/${DISK_CACHE_FILE}`);
 
     const feedEntries: Array<[string, FeedCacheEntry]> = [];
@@ -634,24 +467,22 @@ export async function saveDiskCacheNow(app: App): Promise<void> {
       lastMediaMap[key] = {
         ready: data.ready,
         fetchedAt: data.fetchedAt,
-        qiushiIssue: data.qiushiIssue,
         items: data.items.slice(0, 100).map(stripItemForCache)
       };
     }
 
     const payload = JSON.stringify({
       feedCache: feedEntries,
-      qiushiIssues: Array.from(qiushiIssueStore.entries()),
       lastMediaData: lastMediaMap
     });
 
     await app.vault.adapter.write(cachePath, payload);
   } catch (err) {
-    console.warn("Home Pages: 保存媒体磁盘缓存失败", err);
+    console.warn("Home Pages: failed to save the feed disk cache", err);
   }
 }
 
-/** 防抖延迟写入磁盘缓存 */
+/** Debounced write of the disk cache */
 export function scheduleSaveDiskCache(app: App): void {
   if (diskSaveTimer !== null) {
     window.clearTimeout(diskSaveTimer);
@@ -662,31 +493,17 @@ export function scheduleSaveDiskCache(app: App): void {
   }, 2000);
 }
 
-/** 同步获取内存/磁盘缓存数据，供 0ms 瞬间渲染 */
+/** Synchronously get cached data (memory/disk) for instant rendering */
 export function getCachedMediaData(config: MediaConfig): MediaData | null {
-  const cacheKey = JSON.stringify({ qiushiUrl: config.qiushiUrl, zjxcUrl: config.zjxcUrl, customFeeds: config.customFeeds });
+  const cacheKey = JSON.stringify({ customFeeds: config.customFeeds });
   const cached = cacheStore.get(cacheKey);
   if (cached && cached.items && cached.items.length > 0) {
     return cached;
   }
 
-  // 回退：从已缓存的单源组装
+  // fallback: assemble from cached individual feeds
   const items: MediaItem[] = [];
   let found = false;
-  if (config.showQiushi && config.qiushiUrl.trim()) {
-    const q = feedCacheStore.get(`internal:qiushi:${config.qiushiUrl.trim()}`);
-    if (q?.items?.length) {
-      items.push(...q.items);
-      found = true;
-    }
-  }
-  if (config.showZjxc && config.zjxcUrl.trim()) {
-    const z = feedCacheStore.get(`internal:zjxc:${config.zjxcUrl.trim()}`);
-    if (z?.items?.length) {
-      items.push(...z.items);
-      found = true;
-    }
-  }
   const enabledFeeds = (Array.isArray(config.customFeeds) ? config.customFeeds : [])
     .filter((feed) => feed.enabled !== false && feed.url?.trim());
   for (const feed of enabledFeeds) {
@@ -699,11 +516,9 @@ export function getCachedMediaData(config: MediaConfig): MediaData | null {
 
   if (found && items.length > 0) {
     items.sort((a, b) => b.timestamp - a.timestamp);
-    const qiushiIssue = qiushiIssueStore.get(`internal:qiushi:${config.qiushiUrl.trim()}`) || "";
     const assembled: MediaData = {
       ready: true,
       items,
-      qiushiIssue,
       fetchedAt: Date.now()
     };
     cacheStore.set(cacheKey, assembled);
@@ -713,14 +528,14 @@ export function getCachedMediaData(config: MediaConfig): MediaData | null {
   return null;
 }
 
-/** 单源超时熔断请求，4s 超时防止慢速源阻塞，带超时清理 */
+/** Per-feed request with a 4 s timeout so a slow feed can't block the rest; cleans up its timer */
 async function fetchWithTimeout(url: string, timeoutMs = 4000): Promise<string> {
   let timerId: number | undefined;
   try {
     return await Promise.race([
       fetchText(url),
       new Promise<string>((_, reject) => {
-        timerId = window.setTimeout(() => reject(new Error(`请求超时（>${timeoutMs}ms）: ${url}`)), timeoutMs);
+        timerId = window.setTimeout(() => reject(new Error(`Request timed out (>${timeoutMs}ms): ${url}`)), timeoutMs);
       })
     ]);
   } finally {
@@ -740,96 +555,19 @@ export interface SyncOptions {
   onProgress?: SyncProgressCallback;
 }
 
-/** 高并发、通道优先级调度、支持渐进式首屏回调的综合数据同步器 */
+/** Concurrent feed sync with channel priority and progressive first-paint callbacks */
 export async function syncMediaData(config: MediaConfig, options: SyncOptions = {}): Promise<MediaData> {
   const { forceRefresh = false, activeChannel = "all", onProgress } = options;
-  const cacheKey = JSON.stringify({ qiushiUrl: config.qiushiUrl, zjxcUrl: config.zjxcUrl, customFeeds: config.customFeeds });
+  const cacheKey = JSON.stringify({ customFeeds: config.customFeeds });
 
   const tasks: Array<{
     id: string;
-    sourceKey: "qiushi" | "zjxc" | "custom";
+    sourceKey: "custom";
     priority: number;
     run: () => Promise<MediaItem[]>;
   }> = [];
 
-  let qiushiIssueName = "";
-
-  // 1. 求是杂志抓取任务
-  if (config.showQiushi && config.qiushiUrl.trim()) {
-    const qUrl = config.qiushiUrl.trim();
-    const isPriority = activeChannel === "qiushi";
-    tasks.push({
-      id: "qiushi",
-      sourceKey: "qiushi",
-      priority: isPriority ? 0 : 1,
-      run: async () => {
-        const cacheId = `internal:qiushi:${qUrl}`;
-        const cached = feedCacheStore.get(cacheId);
-        if (!forceRefresh && cached && Date.now() - cached.fetchedAt < FEED_CACHE_TTL_MS) {
-          qiushiIssueName = qiushiIssueStore.get(cacheId) || "";
-          return cached.items;
-        }
-        try {
-          const catalogHtml = await fetchWithTimeout(qUrl, 4000);
-          const issues = parseQiushiCatalog(catalogHtml);
-          let articles: MediaItem[] = [];
-          if (issues.length > 0) {
-            const latest = issues[0];
-            qiushiIssueName = latest.title;
-            const issueHtml = await fetchWithTimeout(latest.url, 4000);
-            articles = parseQiushiIssueArticles(issueHtml, latest.title);
-          } else {
-            articles = parseQiushiIssueArticles(catalogHtml, "求是杂志");
-            qiushiIssueName = articles[0]?.issue || "求是杂志";
-          }
-          if (articles.length > 0) {
-            feedCacheStore.set(cacheId, { items: articles, fetchedAt: Date.now() });
-            qiushiIssueStore.set(cacheId, qiushiIssueName);
-          }
-          return articles;
-        } catch (err) {
-          console.warn("Home Pages: 加载《求是》杂志失败", err);
-          if (cached?.items?.length) {
-            qiushiIssueName = qiushiIssueStore.get(cacheId) || "";
-            return cached.items;
-          }
-          return [];
-        }
-      }
-    });
-  }
-
-  // 2. 浙江宣传抓取任务
-  if (config.showZjxc && config.zjxcUrl.trim()) {
-    const zUrl = config.zjxcUrl.trim();
-    const isPriority = activeChannel === "zjxc";
-    tasks.push({
-      id: "zjxc",
-      sourceKey: "zjxc",
-      priority: isPriority ? 0 : 1,
-      run: async () => {
-        const cacheId = `internal:zjxc:${zUrl}`;
-        const cached = feedCacheStore.get(cacheId);
-        if (!forceRefresh && cached && Date.now() - cached.fetchedAt < FEED_CACHE_TTL_MS) {
-          return cached.items;
-        }
-        try {
-          const zjxcHtml = await fetchWithTimeout(zUrl, 4000);
-          const articles = parseZjxcArticles(zjxcHtml);
-          if (articles.length > 0) {
-            feedCacheStore.set(cacheId, { items: articles, fetchedAt: Date.now() });
-          }
-          return articles;
-        } catch (err) {
-          console.warn("Home Pages: 加载浙江宣传失败", err);
-          if (cached?.items?.length) return cached.items;
-          return [];
-        }
-      }
-    });
-  }
-
-  // 3. 自定义订阅源任务（通道优先级调度）
+  // feed tasks (active channel first)
   const enabledFeeds = (Array.isArray(config.customFeeds) ? config.customFeeds : [])
     .filter((feed) => feed.enabled !== false && feed.url?.trim());
 
@@ -855,13 +593,13 @@ export async function syncMediaData(config: MediaConfig, options: SyncOptions = 
         }
         try {
           const xml = await fetchWithTimeout(feedUrl, 4000);
-          const feedArticles = parseRssArticles(xml, feed.name || "自定义源", { category: feed.category });
+          const feedArticles = parseRssArticles(xml, feed.name || "Custom feed", { category: feed.category });
           if (feedArticles.length > 0) {
             feedCacheStore.set(feedUrl, { items: feedArticles, fetchedAt: Date.now() });
           }
           return feedArticles;
         } catch (err) {
-          console.warn(`Home Pages: 加载自定义订阅源 [${feed.name}] 失败`, err);
+          console.warn(`Home Pages: failed to load feed [${feed.name}]`, err);
           if (cached?.items?.length) return cached.items;
           return [];
         }
@@ -877,7 +615,7 @@ export async function syncMediaData(config: MediaConfig, options: SyncOptions = 
     return emptyResult;
   }
 
-  // 排序：优先执行当前激活频道的任务
+  // sort: the active channel's tasks run first
   tasks.sort((a, b) => a.priority - b.priority);
 
   const itemsMap = new Map<string, MediaItem>();
@@ -916,7 +654,6 @@ export async function syncMediaData(config: MediaConfig, options: SyncOptions = 
   const result: MediaData = {
     ready: finalItems.length > 0,
     items: finalItems,
-    qiushiIssue: qiushiIssueName,
     fetchedAt: Date.now()
   };
 
@@ -925,7 +662,7 @@ export async function syncMediaData(config: MediaConfig, options: SyncOptions = 
 }
 
 export async function loadMediaData(config: MediaConfig, forceRefresh = false): Promise<MediaData> {
-  const cacheKey = JSON.stringify({ qiushiUrl: config.qiushiUrl, zjxcUrl: config.zjxcUrl, customFeeds: config.customFeeds });
+  const cacheKey = JSON.stringify({ customFeeds: config.customFeeds });
   if (!forceRefresh) {
     const cached = cacheStore.get(cacheKey);
     if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
@@ -949,9 +686,9 @@ function renderSkeleton(container: HTMLElement, count = 4): HTMLElement {
   return skeletonWrap;
 }
 
-// ---- 一键剪藏到 Obsidian 笔记 ------------------------------------------------
+// ---- One-click clip to an Obsidian note ------------------------------------------------
 
-/** 把 HTML 简单转为清晰可读的 Markdown 正文 */
+/** Convert HTML into readable Markdown */
 export function htmlToMarkdown(html: string): string {
   let containerHtml = html;
   const detailMatch = html.match(/<div[^>]+id=["']detailContent["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i)
@@ -975,7 +712,7 @@ export function htmlToMarkdown(html: string): string {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, "**$1**")
     .replace(/<b[^>]*>([\s\S]*?)<\/b>/gi, "**$1**")
-    // 支持标准 src 与微信公众号 data-src 懒加载图片属性
+    // handles standard src and lazy-loaded data-src images
     .replace(/<img[^>]+(?:data-src|src)=["']([^"']+)["'][^>]*>/gi, "\n\n![]($1)\n\n")
     .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\n> $1\n")
     .replace(/<[^>]+>/g, "");
@@ -991,16 +728,16 @@ export function htmlToMarkdown(html: string): string {
   return md.split("\n").map((line) => line.trim()).filter(Boolean).join("\n\n");
 }
 
-/** 剪藏单篇文章到库内 */
+/** Clip one article into the vault */
 export async function clipArticleToVault(app: App, item: MediaItem, folderName: string): Promise<string> {
-  const folder = folderName.trim() || "主流媒体";
+  const folder = folderName.trim() || "Clippings";
   await ensureFolder(app, folder);
 
   const safeTitle = item.title.replace(/[\\/:*?"<>|]/g, "_").trim().slice(0, 60);
   const targetPath = normalizePath(`${folder}/${safeTitle}.md`);
 
   let bodyMd = "";
-  // 1. 如果 RSS 源自带了完整的 fullHtml（如 WeWe RSS / Feeddd 的 content:encoded），优先离线转换，避免抓取失败
+  // 1. If the feed carries full HTML (content:encoded), convert it offline first so a failed fetch doesn't matter
   if (item.fullHtml && item.fullHtml.trim().length > 100) {
     bodyMd = htmlToMarkdown(item.fullHtml);
   } else {
@@ -1008,16 +745,12 @@ export async function clipArticleToVault(app: App, item: MediaItem, folderName: 
       const rawHtml = await fetchText(item.url);
       bodyMd = htmlToMarkdown(rawHtml);
     } catch (err) {
-      console.warn("Home Pages: 获取文章正文失败，使用摘要兜底", err);
-      bodyMd = item.summary || `> （未能自动拉取全文，请点击下方链接阅读原文）\n\n[阅读原文](${item.url})`;
+      console.warn("Home Pages: couldn't fetch the article body; using the summary", err);
+      bodyMd = item.summary || `> (Couldn't fetch the full text automatically; use the link below to read the original.)\n\n[Read the original](${item.url})`;
     }
   }
 
-  const isWechat = item.url.includes("mp.weixin.qq.com") || item.sourceName.includes("微信") || item.sourceName.includes("公众号");
-  const tags = ["主流媒体", item.sourceName];
-  if (isWechat && !tags.includes("微信公众号")) {
-    tags.push("微信公众号");
-  }
+  const tags = ["clipping", item.sourceName];
 
   const frontmatter = [
     "---",
@@ -1035,9 +768,9 @@ export async function clipArticleToVault(app: App, item: MediaItem, folderName: 
     "",
     `# ${item.title}`,
     "",
-    `> **来源**：${item.sourceName}${item.issue ? ` · ${item.issue}` : ""}${item.column ? ` · 【${item.column}】` : ""}${item.author ? ` · **作者**：${item.author}` : ""}`,
-    `> **发布时间**：${item.date || "未知"}`,
-    `> **原文链接**：[${item.url}](${item.url})`,
+    `> **Source**: ${item.sourceName}${item.issue ? ` · ${item.issue}` : ""}${item.column ? ` · [${item.column}]` : ""}${item.author ? ` · **Author**: ${item.author}` : ""}`,
+    `> **Published**: ${item.date || "unknown"}`,
+    `> **Original**: [${item.url}](${item.url})`,
     "",
     "---",
     "",
@@ -1054,12 +787,12 @@ export async function clipArticleToVault(app: App, item: MediaItem, folderName: 
   return targetPath;
 }
 
-// ---- 组件定义 ----------------------------------------------------------------
+// ---- Widget definition ----------------------------------------------------------------
 
 export const mediaWidget: WidgetDefinition<MediaConfig> = {
   kind: "media",
-  name: "主流媒体",
-  description: "汇聚《求是》杂志、浙江宣传等主流权威媒体最新文章与重磅理论评论，支持在线阅读与一键剪藏到本地笔记。",
+  name: "Feed reader",
+  description: "RSS / Atom reader with OPML import and export, and one-click clipping of articles into notes.",
   icon: "newspaper",
   accent: "#dc2626",
   defaultSize: { w: 6, h: 7 },
@@ -1070,8 +803,6 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
     config.navStyle = config.navStyle === "tabs" ? "tabs" : "dropdown";
     config.channel = typeof config.channel === "string" && config.channel ? config.channel : "all";
     config.clipFolder = config.clipFolder?.trim() || DEFAULTS.clipFolder;
-    config.qiushiUrl = config.qiushiUrl?.trim() || DEFAULTS.qiushiUrl;
-    config.zjxcUrl = config.zjxcUrl?.trim() || DEFAULTS.zjxcUrl;
     config.customFeeds = (Array.isArray(config.customFeeds) ? config.customFeeds : []).map((feed) => ({
       name: String(feed?.name ?? "").trim(),
       url: String(feed?.url ?? "").trim(),
@@ -1086,40 +817,39 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
   async render(body, ctx) {
     const { app, config } = ctx;
 
-    // 1. 确保首次加载时恢复本地磁盘缓存
+    // 1. Restore the disk cache on first load
     if (!isDiskCacheLoaded) {
       isDiskCacheLoaded = true;
       await loadDiskCache(app);
     }
     if (!ctx.isAlive()) return;
 
-    // 2. 检查内存缓存：如有缓存立即 0ms 首屏直出
+    // 2. Check the memory cache: if present, render it immediately
     const initialCached = getCachedMediaData(config);
     let currentItems: MediaItem[] = initialCached?.items ? [...initialCached.items] : [];
-    let currentIssue = initialCached?.qiushiIssue || "";
     let isInitialLoad = currentItems.length === 0;
 
     const updateSubtitle = (time: number, issue?: string): void => {
       const issueStr = issue ? ` · ${issue}` : "";
-      const timeStr = time ? formatRelativeTime(time) : "刚刚";
-      ctx.setSubtitle(`${timeStr}更新${issueStr}`);
+      const timeStr = time ? formatRelativeTime(time) : "just now";
+      ctx.setSubtitle(`Updated ${timeStr}${issueStr}`);
     };
 
     if (currentItems.length > 0) {
-      updateSubtitle(initialCached?.fetchedAt || Date.now(), currentIssue);
+      updateSubtitle(initialCached?.fetchedAt || Date.now());
     } else {
-      ctx.setSubtitle("正在获取最新文章…");
+      ctx.setSubtitle("Fetching the latest articles…");
     }
 
-    // 3. 头部动作：刷新按钮（支持旋转动效）与剪藏文件夹快捷跳转
+    // 3. Header actions: refresh button (spins) and a shortcut to the clip folder
     let refreshBtnEl: HTMLElement | null = null;
-    refreshBtnEl = ctx.addHeaderAction("refresh-cw", "刷新文章", () => {
-      new Notice("正在刷新最新订阅与主流媒体…", 2000);
+    refreshBtnEl = ctx.addHeaderAction("refresh-cw", "Refresh articles", () => {
+      new Notice("Refreshing feeds…", 2000);
       startSync(true);
     });
 
     if (config.showClipper && config.clipFolder.trim()) {
-      ctx.addHeaderAction("folder", `打开剪藏文件夹（${config.clipFolder}）`, (event) => {
+      ctx.addHeaderAction("folder", `Open clip folder (${config.clipFolder})`, (event) => {
         void ctx.openPath(config.clipFolder, { event });
       });
     }
@@ -1130,7 +860,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
 
     const wrap = body.createDiv({ cls: "hp-media" });
 
-    // 顶部极细渐变加载进度光轨
+    // thin gradient progress bar along the top
     const progressTrack = wrap.createDiv({ cls: `hp-media-progress-track${isInitialLoad ? "" : " is-done"}` });
     const progressFill = progressTrack.createDiv({ cls: "hp-media-progress-fill" });
 
@@ -1138,7 +868,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
     const batchSize = Math.max(config.limit || 20, 20);
     let visibleCount = batchSize;
 
-    // 工具栏容器（频道选择 + 实时搜索）
+    // toolbar (channel picker + live search)
     const toolbar = wrap.createDiv({ cls: "hp-media-toolbar" });
     let selectEl: HTMLSelectElement | null = null;
     let tabsEl: HTMLElement | null = null;
@@ -1161,44 +891,32 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
     const searchWrap = toolbar.createDiv({ cls: "hp-media-search-wrap" });
     const searchInput = searchWrap.createEl("input", {
       cls: "hp-media-search",
-      attr: { type: "search", placeholder: "搜索文章 / 作者 / 分类...", value: searchKeyword }
+      attr: { type: "search", placeholder: "Search articles / authors / categories...", value: searchKeyword }
     });
 
-    // 列表容器
+    // list container
     const list = wrap.createDiv({ cls: "hp-media-list" });
 
-    // 计算频道和分类选项
+    // compute channel and category options
     const computeChannelOptions = (items: MediaItem[]): Array<{ key: string; label: string; count: number }> => {
       const options: Array<{ key: string; label: string; count: number }> = [
-        { key: "all", label: "全部聚合", count: items.length }
+        { key: "all", label: "All feeds", count: items.length }
       ];
-      if (config.showQiushi) {
-        const qCount = items.filter((item) => item.sourceKey === "qiushi").length;
-        options.push({
-          key: "qiushi",
-          label: currentIssue ? `求是（${currentIssue.replace(/《?求是》?/, "")}）` : "《求是》杂志",
-          count: qCount
-        });
-      }
-      if (config.showZjxc) {
-        const zCount = items.filter((item) => item.sourceKey === "zjxc").length;
-        options.push({ key: "zjxc", label: "浙江宣传", count: zCount });
-      }
 
       const customItems = items.filter((i) => i.sourceKey === "custom");
       const catCounts = new Map<string, number>();
       for (const item of customItems) {
-        const cat = item.category || "未分类";
+        const cat = item.category || "Uncategorized";
         catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
       }
 
       if (catCounts.size >= 2) {
-        options.push({ key: "custom", label: "全部其他订阅", count: customItems.length });
+        options.push({ key: "custom", label: "All feeds", count: customItems.length });
         for (const [catName, count] of catCounts.entries()) {
           options.push({ key: `cat:${catName}`, label: `📁 ${catName}`, count });
         }
       } else if (customItems.length > 0) {
-        options.push({ key: "custom", label: "全部其他订阅", count: customItems.length });
+        options.push({ key: "custom", label: "All feeds", count: customItems.length });
       }
 
       const customFeedNames = Array.from(new Set(customItems.map((i) => i.sourceName)));
@@ -1231,7 +949,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         for (const opt of options) {
           const pill = tabsEl.createEl("button", {
             cls: `hp-media-pill${config.channel === opt.key ? " is-active" : ""}`,
-            text: opt.label.replace(/《?求是》?/, "求是"),
+            text: opt.label,
             attr: { type: "button" }
           });
           if (opt.count > 0) {
@@ -1252,13 +970,13 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
       list.empty();
 
       let items = currentItems;
-      // 频道筛选
+      // channel filter
       if (config.channel !== "all") {
         if (config.channel === "custom") {
           items = items.filter((item) => item.sourceKey === "custom");
         } else if (config.channel.startsWith("cat:")) {
           const targetCat = config.channel.slice("cat:".length);
-          items = items.filter((item) => (item.category || "未分类") === targetCat);
+          items = items.filter((item) => (item.category || "Uncategorized") === targetCat);
         } else if (config.channel.startsWith("custom:")) {
           const feedName = config.channel.slice("custom:".length);
           items = items.filter((item) => item.sourceKey === "custom" && item.sourceName === feedName);
@@ -1267,7 +985,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         }
       }
 
-      // 关键词筛选
+      // keyword filter
       const q = searchKeyword.trim().toLowerCase();
       if (q) {
         items = items.filter((item) =>
@@ -1289,9 +1007,9 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         }
         renderEmpty(list, {
           icon: "newspaper",
-          text: q ? `未找到与“${q}”相关的订阅文章` : "未加载到文章，请检查网络或点击刷新。",
+          text: q ? `No articles match "${q}"` : "No articles loaded. Check your connection or refresh.",
           action: q ? undefined : {
-            label: "立即刷新",
+            label: "Refresh now",
             onClick: () => {
               startSync(true);
             }
@@ -1314,42 +1032,38 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         const titleRow = content.createDiv({ cls: "hp-media-title-row" });
         const badge = titleRow.createSpan({
           cls: `hp-media-badge hp-media-badge-${item.sourceKey}`,
-          text: item.sourceKey === "qiushi" ? "求是" : item.sourceKey === "zjxc" ? "浙江宣传" : (item.sourceName || "订阅")
+          text: item.sourceName || "Feed"
         });
-        if (item.sourceKey === "qiushi") badge.title = item.issue || "《求是》杂志";
 
-        if (item.category && item.category !== "未分类") {
+        if (item.category && item.category !== "Uncategorized") {
           titleRow.createSpan({ cls: "hp-media-badge hp-media-badge-cat", text: item.category });
         }
         if (item.mediaType === "audio") {
-          titleRow.createSpan({ cls: "hp-media-badge hp-media-badge-audio", text: "🎙️ 播客" });
+          titleRow.createSpan({ cls: "hp-media-badge hp-media-badge-audio", text: "🎙️ Podcast" });
         } else if (item.mediaType === "video") {
-          titleRow.createSpan({ cls: "hp-media-badge hp-media-badge-video", text: "🎬 视频" });
+          titleRow.createSpan({ cls: "hp-media-badge hp-media-badge-video", text: "🎬 Video" });
         }
 
         if (item.column) {
           titleRow.createSpan({ cls: "hp-media-column", text: item.column });
         }
 
-        const cleanDisplayTitle = item.title.trim() || "（无标题）";
+        const cleanDisplayTitle = item.title.trim() || "(untitled)";
         titleRow.createSpan({ cls: "hp-media-title", text: cleanDisplayTitle, attr: { title: cleanDisplayTitle } });
 
         const metaRow = content.createDiv({ cls: "hp-media-meta" });
         if (item.author) {
-          metaRow.createSpan({ cls: "hp-media-author", text: `作者：${item.author}` });
-        }
-        if (item.issue && item.sourceKey === "qiushi") {
-          metaRow.createSpan({ cls: "hp-media-issue", text: item.issue.replace(/《?求是》?/, "") });
+          metaRow.createSpan({ cls: "hp-media-author", text: `By ${item.author}` });
         }
         if (item.date) {
           metaRow.createSpan({ cls: "hp-media-time", text: item.date });
         }
 
-        // 缩略图（若有封面）
+        // thumbnail (if there's a cover)
         if (item.thumbnail) {
           const thumb = row.createEl("img", {
             cls: "hp-media-thumb",
-            attr: { src: item.thumbnail, alt: "封面", loading: "lazy" }
+            attr: { src: item.thumbnail, alt: "Cover", loading: "lazy" }
           });
           thumb.addEventListener("error", () => {
             thumb.remove();
@@ -1360,7 +1074,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
 
         const openBtn = actions.createEl("button", {
           cls: "hp-media-btn clickable-icon",
-          attr: { "aria-label": "在新窗口打开原文", title: "打开原文" }
+          attr: { "aria-label": "Open the original in a new window", title: "Open original" }
         });
         setIcon(openBtn, "external-link");
         openBtn.addEventListener("click", (e) => {
@@ -1376,8 +1090,8 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
           const clipBtn = actions.createEl("button", {
             cls: `hp-media-btn clickable-icon hp-media-clip-btn${alreadyClipped ? " is-clipped" : ""}`,
             attr: {
-              "aria-label": alreadyClipped ? "已剪藏到笔记（点击打开）" : "一键剪藏到笔记",
-              title: alreadyClipped ? `已剪藏：${expectedPath}（点击打开）` : "一键剪藏到笔记"
+              "aria-label": alreadyClipped ? "Already clipped (click to open)" : "Clip to a note",
+              title: alreadyClipped ? `Clipped: ${expectedPath} (click to open)` : "Clip to a note"
             }
           });
           setIcon(clipBtn, alreadyClipped ? "check" : "bookmark-plus");
@@ -1396,23 +1110,23 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
                 clipBtn.removeClass("is-loading");
                 clipBtn.addClass("is-clipped");
                 setIcon(clipBtn, "check");
-                clipBtn.setAttribute("title", `已剪藏：${savedPath}（点击打开）`);
-                new Notice(`已剪藏文章：《${item.title}》`, 4000);
+                clipBtn.setAttribute("title", `Clipped: ${savedPath} (click to open)`);
+                new Notice(`Clipped: "${item.title}"`, 4000);
               } catch (err) {
                 clipBtn.removeClass("is-loading");
-                new Notice(`剪藏失败：${err instanceof Error ? err.message : String(err)}`);
+                new Notice(`Clip failed: ${err instanceof Error ? err.message : String(err)}`);
               }
             })();
           });
         }
       }
 
-      // 列表底部提示与加载更多
+      // end-of-list hint and load more
       const footer = list.createDiv({ cls: "hp-media-footer" });
       if (displayedItems.length < totalItemsCount) {
         const loadMoreBtn = footer.createEl("button", {
           cls: "hp-media-load-more",
-          text: `下滑自动加载 · 或点击加载更多（已显 ${displayedItems.length} / 共 ${totalItemsCount} 篇）`,
+          text: `Scroll for more, or click to load more (${displayedItems.length} of ${totalItemsCount})`,
           attr: { type: "button" }
         });
         loadMoreBtn.addEventListener("click", () => {
@@ -1422,12 +1136,12 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
       } else {
         footer.createSpan({
           cls: "hp-media-footer-end",
-          text: `— 已显示全部 ${totalItemsCount} 篇文章 —`
+          text: `— All ${totalItemsCount} articles shown —`
         });
       }
     };
 
-    // 滚动到底部自动加载更多
+    // load more when scrolled to the bottom
     let isAutoLoading = false;
     list.addEventListener("scroll", () => {
       if (isAutoLoading) return;
@@ -1439,7 +1153,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
             totalCount = currentItems.filter((i) => i.sourceKey === "custom").length;
           } else if (config.channel.startsWith("cat:")) {
             const targetCat = config.channel.slice("cat:".length);
-            totalCount = currentItems.filter((i) => (i.category || "未分类") === targetCat).length;
+            totalCount = currentItems.filter((i) => (i.category || "Uncategorized") === targetCat).length;
           } else if (config.channel.startsWith("custom:")) {
             const feedName = config.channel.slice("custom:".length);
             totalCount = currentItems.filter((i) => i.sourceKey === "custom" && i.sourceName === feedName).length;
@@ -1462,7 +1176,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
       renderListItems();
     });
 
-    // 初始首屏装载
+    // initial render
     renderToolbarOptions();
     if (isInitialLoad) {
       renderSkeleton(list, 4);
@@ -1470,7 +1184,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
       renderListItems();
     }
 
-    // 后台平滑同步机制 (Stale-While-Revalidate + 流式渐进上屏)
+    // background sync (stale-while-revalidate, streaming results in progressively)
     let isSyncing = false;
     let syncThrottleTimer: number | null = null;
 
@@ -1489,7 +1203,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
           const pct = Math.min(100, Math.round((completed / Math.max(1, total)) * 100));
           progressFill.setCssProps({ "--hp-media-progress": `${pct}%` });
 
-          // 骨架屏状态下：第一批数据到达时立即流式呈现首屏
+          // while showing the skeleton, render the first batch as soon as it arrives
           if (isInitialLoad && latestItems.length > 0) {
             isInitialLoad = false;
             currentItems = latestItems;
@@ -1522,98 +1236,83 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
             }, 400);
 
             currentItems = latestItems;
-            const updatedQiushi = qiushiIssueStore.get(`internal:qiushi:${config.qiushiUrl.trim()}`);
-            if (updatedQiushi) currentIssue = updatedQiushi;
             renderToolbarOptions();
             renderListItems();
-            updateSubtitle(Date.now(), currentIssue);
+            updateSubtitle(Date.now());
             scheduleSaveDiskCache(app);
           }
         }
       });
     };
 
-    // 触发后台静默同步
+    // start the silent background sync
     startSync(false);
   },
 
   renderSettings(container, ctx) {
     const { config } = ctx;
 
-    addSectionHeading(container, "内容频道与布局");
+    addSectionHeading(container, "Channels and layout");
 
-    new Setting(container).setName("频道选择方式")
-      .setDesc("下拉菜单最省空间且永不换行折叠；滚动胶囊以单行滑动展示。")
+    new Setting(container).setName("Channel picker")
+      .setDesc("A dropdown saves the most space and never wraps; pills scroll in a single row.")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ dropdown: "下拉菜单（推荐，紧凑不换行）", tabs: "横向滚动胶囊（单行）" })
+        .addOptions({ dropdown: "Dropdown (recommended, compact)", tabs: "Scrolling pills (one row)" })
         .setValue(config.navStyle)
         .onChange((value) => ctx.update({ navStyle: value as NavStyle })));
 
-    new Setting(container).setName("默认显示频道")
+    new Setting(container).setName("Default channel")
       .addDropdown((dropdown) => dropdown
-        .addOptions({ all: "全部聚合", qiushi: "《求是》杂志", zjxc: "浙江宣传", custom: "其他订阅" })
+        .addOptions({ all: "All feeds", custom: "Custom feeds" })
         .setValue(config.channel.startsWith("custom:") || config.channel.startsWith("cat:") ? "custom" : config.channel)
         .onChange((value) => ctx.update({ channel: value })));
 
     addNumberSetting(container, {
-      name: "每批加载条数",
-      desc: "下滑到底部会自动平滑加载下一批，直至浏览完全部文章。",
+      name: "Items per batch",
+      desc: "Scrolling to the bottom loads the next batch until every article is shown.",
       value: config.limit,
       min: 5,
       max: 100,
       onChange: (value) => ctx.update({ limit: value })
     });
 
-    new Setting(container).setName("启用《求是》杂志")
-      .addToggle((toggle) => toggle.setValue(config.showQiushi).onChange((val) => ctx.update({ showQiushi: val })));
-
-    new Setting(container).setName("《求是》杂志目录 URL")
-      .setDesc("默认 2026 年目录；也可填写指定期号链接。")
-      .addText((text) => text.setValue(config.qiushiUrl).onChange((val) => ctx.update({ qiushiUrl: val.trim() })));
-
-    new Setting(container).setName("启用浙江宣传")
-      .addToggle((toggle) => toggle.setValue(config.showZjxc).onChange((val) => ctx.update({ showZjxc: val })));
-
-    new Setting(container).setName("浙江宣传专栏 URL")
-      .addText((text) => text.setValue(config.zjxcUrl).onChange((val) => ctx.update({ zjxcUrl: val.trim() })));
-
-    addSectionHeading(container, "一键剪藏到本地笔记");
-    new Setting(container).setName("启用一键剪藏")
-      .setDesc("在文章右侧显示剪藏按钮，一键抓取正文并在库内生成 Markdown 笔记。")
+    addSectionHeading(container, "Clip to notes");
+    new Setting(container).setName("Enable clipping")
+      .setDesc("Show a clip button next to each article that fetches the text and saves it as a Markdown note.")
       .addToggle((toggle) => toggle.setValue(config.showClipper).onChange((val) => ctx.update({ showClipper: val })));
 
     addPathSetting(container, ctx.app, {
-      name: "剪藏目标文件夹",
-      desc: "剪藏的文章将自动保存到该文件夹内，自动生成 Frontmatter 元数据。",
+      name: "Clip folder",
+      desc: "Clipped articles are saved here with generated frontmatter.",
       value: config.clipFolder,
-      placeholder: "主流媒体",
+      placeholder: "Clippings",
       suggest: { files: false, folders: true },
       onChange: (val) => ctx.update({ clipFolder: val })
     });
 
-    addSectionHeading(container, "自定义 RSS / OPML 订阅管理");
+    addSectionHeading(container, "RSS / OPML feeds");
 
     const feeds = (config.customFeeds || []).map((f) => ({ ...f }));
     const commitFeeds = (): void => ctx.update({ customFeeds: feeds.map((f) => ({ ...f })) });
 
-    // OPML 导入导出快捷工具栏
+    // OPML import/export toolbar
     const opmlBar = container.createDiv({ cls: "hp-media-opml-toolbar" });
 
-    // 辅助：弹窗选择导入行为（追加还是替换）
+    // helper: confirm an import
     const handleImportedFeeds = (incoming: CustomFeed[]): void => {
       const catCounts = new Map<string, number>();
       for (const item of incoming) {
-        const cat = item.category || "未分类";
+        const cat = item.category || "Uncategorized";
         catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
       }
-      const summary = Array.from(catCounts.entries()).map(([c, n]) => `${c} (${n})`).join("、");
+      const summary = Array.from(catCounts.entries()).map(([c, n]) => `${c} (${n})`).join(", ");
 
       new ConfirmModal(ctx.app, {
-        title: `解析成功：发现 ${incoming.length} 个订阅源`,
-        message: `包含分类：${summary}。\n\n选择“追加导入”将新增至现有列表；选择“覆盖导入”将替换现有列表。`,
-        confirmText: "追加导入全部"
+        title: `Found ${incoming.length} feeds`,
+        message: `Categories: ${summary}.\n\nImporting adds them to your current list (duplicate URLs are skipped).`,
+        confirmText: "Import all"
       }, () => {
-        // 去重合并（按 URL）
+        // merge, de-duplicating by URL
         const existingUrls = new Set(feeds.map((f) => f.url));
         let addedCount = 0;
         for (const item of incoming) {
@@ -1625,11 +1324,11 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         }
         commitFeeds();
         ctx.refresh();
-        new Notice(`已成功导入 ${addedCount} 个新订阅源！`);
+        new Notice(`Imported ${addedCount} new feeds`);
       }).open();
     };
 
-    // 1. 本地 OPML 文件导入
+    // 1. Import a local OPML file
     const fileInput = opmlBar.createEl("input", {
       attr: { type: "file", accept: ".opml,.xml", style: "display: none;" }
     });
@@ -1641,7 +1340,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         const text = typeof reader.result === "string" ? reader.result : "";
         const parsed = parseOpml(text);
         if (parsed.length === 0) {
-          new Notice("未能从该文件中解析出有效的 OPML 订阅源。");
+          new Notice("No valid OPML feeds found in that file.");
           return;
         }
         handleImportedFeeds(parsed);
@@ -1651,90 +1350,56 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
 
     const importFileBtn = opmlBar.createEl("button", {
       cls: "mod-cta hp-opml-btn",
-      text: "📥 导入 OPML 文件",
+      text: "📥 Import OPML file",
       attr: { type: "button" }
     });
     importFileBtn.addEventListener("click", () => fileInput.click());
 
-    // 2. ⚡ 从桌面快速载入 follow.opml
-    const loadDesktopBtn = opmlBar.createEl("button", {
-      cls: "hp-opml-btn",
-      text: "⚡ 载入桌面 follow.opml",
-      attr: { type: "button", title: "读取桌面上的 follow.opml 并快速导入" }
-    });
-    loadDesktopBtn.addEventListener("click", () => {
-      let content = "";
-      try {
-        interface ElectronFs {
-          existsSync: (p: string) => boolean;
-          readFileSync: (p: string, enc: string) => string;
-        }
-        const electronRequire = (window as unknown as { require?: (mod: string) => ElectronFs }).require;
-        if (typeof electronRequire === "function") {
-          const fs = electronRequire("fs");
-          const desktopPath = "C:\\Users\\加加\\Desktop\\follow.opml";
-          if (fs && fs.existsSync(desktopPath)) {
-            content = fs.readFileSync(desktopPath, "utf8");
-          }
-        }
-      } catch {
-        // fallback
-      }
-
-      if (!content) {
-        new Notice("桌面暂未检测到 follow.opml，请使用「导入 OPML 文件」手动选择。");
-        return;
-      }
-
-      const parsed = parseOpml(content);
-      handleImportedFeeds(parsed);
-    });
-
-    // 3. 📋 粘贴 OPML 代码
+    // 2. Paste OPML
     const pasteBtn = opmlBar.createEl("button", {
       cls: "hp-opml-btn",
-      text: "📋 粘贴代码导入",
+      text: "📋 Paste OPML",
       attr: { type: "button" }
     });
     pasteBtn.addEventListener("click", () => {
       new PromptModal(ctx.app, {
-        title: "粘贴 OPML XML 代码",
+        title: "Paste OPML XML",
         placeholder: "<?xml version=\"1.0\"?>\n<opml version=\"2.0\">...",
-        confirmText: "解析并导入"
+        confirmText: "Parse and import"
       }, (val) => {
         const parsed = parseOpml(val);
         if (parsed.length === 0) {
-          new Notice("未能解析出有效的 OPML 订阅源。");
+          new Notice("No valid OPML feeds found.");
           return;
         }
         handleImportedFeeds(parsed);
       }).open();
     });
 
-    // 4. 📤 导出 OPML
+    // 3. Export OPML
     const exportBtn = opmlBar.createEl("button", {
       cls: "hp-opml-btn",
-      text: "📤 导出 OPML 文件",
+      text: "📤 Export OPML file",
       attr: { type: "button" }
     });
     exportBtn.addEventListener("click", () => {
       if (feeds.length === 0) {
-        new Notice("当前没有任何自定义订阅源可导出。");
+        new Notice("There are no feeds to export.");
         return;
       }
-      const opmlXml = exportOpml(feeds, "Home Pages 订阅源备份");
+      const opmlXml = exportOpml(feeds, "Home Pages feeds");
       const blob = new Blob([opmlXml], { type: "application/xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = createEl("a", { attr: { href: url, download: `home-pages-subscriptions-${todayIso()}.opml` } });
       a.click();
       URL.revokeObjectURL(url);
-      new Notice(`已成功导出 ${feeds.length} 个订阅源至 OPML 文件`);
+      new Notice(`Exported ${feeds.length} feeds to an OPML file`);
     });
 
-    // 按分类组织折叠管理面板
+    // collapsible panel per category
     const catGroups = new Map<string, Array<{ feed: CustomFeed; originalIndex: number }>>();
     feeds.forEach((feed, originalIndex) => {
-      const cat = feed.category?.trim() || "未分类";
+      const cat = feed.category?.trim() || "Uncategorized";
       const list = catGroups.get(cat) ?? [];
       list.push({ feed, originalIndex });
       catGroups.set(cat, list);
@@ -1743,7 +1408,7 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
     if (feeds.length === 0) {
       container.createEl("p", {
         cls: "hp-setting-tip",
-        text: "当前暂无自定义订阅源。可点击上方按钮导入 OPML 文件，或点击下方「＋ 添加自定义源」手动添加。"
+        text: "No feeds yet. Import an OPML file with the buttons above, or use + Add feed below."
       });
     }
 
@@ -1752,15 +1417,15 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
       const headerEl = groupEl.createDiv({ cls: "hp-media-cat-header" });
       const titleWrap = headerEl.createDiv({ cls: "hp-media-cat-title" });
       titleWrap.createSpan({ text: `📁 ${catName}` });
-      titleWrap.createSpan({ cls: "hp-media-cat-badge", text: `${groupItems.length} 个源` });
+      titleWrap.createSpan({ cls: "hp-media-cat-badge", text: `${groupItems.length} feeds` });
 
       const actionsEl = headerEl.createDiv({ cls: "hp-media-cat-actions" });
 
-      // 批量停用/启用按钮
+      // pause/enable all in this group
       const allEnabled = groupItems.every((item) => item.feed.enabled !== false);
       const toggleCatBtn = actionsEl.createEl("button", {
         cls: "hp-opml-btn",
-        text: allEnabled ? "全部暂停" : "全部启用",
+        text: allEnabled ? "Pause all" : "Enable all",
         attr: { type: "button" }
       });
       toggleCatBtn.addEventListener("click", (e) => {
@@ -1773,18 +1438,18 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         ctx.refresh();
       });
 
-      // 删除整组分类
+      // delete the whole category
       const delCatBtn = actionsEl.createEl("button", {
         cls: "hp-opml-btn mod-warning",
-        text: "删除分类",
+        text: "Delete category",
         attr: { type: "button" }
       });
       delCatBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         new ConfirmModal(ctx.app, {
-          title: `删除分类「${catName}」？`,
-          message: `此操作将移除该分类下的全部 ${groupItems.length} 个订阅源。`,
-          confirmText: "确认删除",
+          title: `Delete the category "${catName}"?`,
+          message: `This removes all ${groupItems.length} feeds in the category.`,
+          confirmText: "Delete",
           danger: true
         }, () => {
           const toRemove = new Set(groupItems.map((item) => item.originalIndex));
@@ -1801,13 +1466,13 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
         bodyEl.toggleClass("is-collapsed", !bodyEl.hasClass("is-collapsed"));
       });
 
-      // 逐个渲染源
+      // render each feed
       for (const item of groupItems) {
         const row = bodyEl.createDiv({ cls: "hp-setting-row" });
         const setting = new Setting(row);
 
         setting.addToggle((toggle) => {
-          toggle.setTooltip("启用/停用此源")
+          toggle.setTooltip("Enable/pause this feed")
             .setValue(item.feed.enabled !== false)
             .onChange((val) => {
               item.feed.enabled = val;
@@ -1815,17 +1480,17 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
             });
         });
 
-        setting.addText((t) => t.setPlaceholder("媒体名称").setValue(item.feed.name).onChange((v) => {
+        setting.addText((t) => t.setPlaceholder("Feed name").setValue(item.feed.name).onChange((v) => {
           item.feed.name = v.trim();
           commitFeeds();
         }));
 
-        setting.addText((t) => t.setPlaceholder("RSS 地址").setValue(item.feed.url).onChange((v) => {
+        setting.addText((t) => t.setPlaceholder("RSS URL").setValue(item.feed.url).onChange((v) => {
           item.feed.url = v.trim();
           commitFeeds();
         }));
 
-        setting.addExtraButton((btn) => btn.setIcon("trash-2").setTooltip("删除此订阅源").onClick(() => {
+        setting.addExtraButton((btn) => btn.setIcon("trash-2").setTooltip("Delete this feed").onClick(() => {
           feeds.splice(item.originalIndex, 1);
           commitFeeds();
           ctx.refresh();
@@ -1834,18 +1499,18 @@ export const mediaWidget: WidgetDefinition<MediaConfig> = {
     }
 
     const footerBar = container.createDiv({ cls: "hp-media-footer-actions", attr: { style: "display: flex; gap: 8px; margin-top: 12px;" } });
-    new Setting(footerBar).addButton((btn) => btn.setButtonText("＋ 添加自定义订阅源").onClick(() => {
-      feeds.push({ name: "", url: "", category: "未分类", enabled: true });
+    new Setting(footerBar).addButton((btn) => btn.setButtonText("+ Add feed").onClick(() => {
+      feeds.push({ name: "", url: "", category: "Uncategorized", enabled: true });
       commitFeeds();
       ctx.refresh();
     }));
 
     if (feeds.length > 0) {
-      new Setting(footerBar).addButton((btn) => btn.setButtonText("清空全部源").setWarning().onClick(() => {
+      new Setting(footerBar).addButton((btn) => btn.setButtonText("Remove all feeds").setWarning().onClick(() => {
         new ConfirmModal(ctx.app, {
-          title: "清空全部自定义订阅源？",
-          message: `确定要彻底删除现有的 ${feeds.length} 个自定义订阅源吗？此操作无法撤销。`,
-          confirmText: "清空全部",
+          title: "Remove all feeds?",
+          message: `Permanently remove all ${feeds.length} feeds? This can't be undone.`,
+          confirmText: "Remove all",
           danger: true
         }, () => {
           feeds.length = 0;

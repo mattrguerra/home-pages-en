@@ -1,10 +1,10 @@
 {
-	"id": "home-pages",
-	"name": "Home Pages",
+	"id": "home-pages-en",
+	"name": "Home Pages (English)",
 	"version": "0.3.1",
 	"minAppVersion": "1.7.2",
-	"description": "Customizable homepage dashboard with greeting banners, recent notes, quick access, countdowns, pomodoro timer, daily quotes, habits, task kanban, and vault statistics.",
-	"author": "and",
-	"authorUrl": "https://peyote.info/",
+	"description": "English fork of Home Pages: a customizable homepage dashboard with greeting banner, recent notes, quick links, countdowns, pomodoro timer, quotes, habits, task kanban, RSS reader and vault statistics.",
+	"author": "and (original); English fork by mattrguerra",
+	"authorUrl": "https://github.com/mattrguerra/home-pages-en",
 	"isDesktopOnly": false
 }

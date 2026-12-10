@@ -4,28 +4,28 @@ import type HomePagesPlugin from "../main";
 import { createWidgetInstance, getWidgetDefinition, isWidgetKind } from "./registry";
 import type { WidgetDefinition } from "./types";
 
-export const DEMO_WIDGET_TEMPLATE = `// 这是一个 Home Pages 自定义组件示例：极简动态时钟与问候语
+export const DEMO_WIDGET_TEMPLATE = `// Example Home Pages custom widget: a minimal live clock with a greeting
 module.exports = {
-  // 1. 组件唯一标识（建议小写字母与中划线，不能与内置组件重复）
+  // 1. Unique widget id (lowercase letters and hyphens; must not clash with a built-in widget)
   kind: "user-clock-demo",
-  // 2. 在“添加组件”面板中显示的名称与描述
-  name: "示例时钟与问候",
-  description: "展示动态走动的当前时间与温馨问候语（自定义组件示例）",
-  // 3. Lucide 图标名称（如 clock, sparkles, cloud-sun 等）与强调色
+  // 2. Name and description shown in the Add widget panel
+  name: "Example clock and greeting",
+  description: "Shows a ticking clock and a friendly greeting (custom widget example)",
+  // 3. Lucide icon name (e.g. clock, sparkles, cloud-sun) and accent color
   icon: "clock",
   accent: "#6366f1",
-  // 4. 默认网格尺寸 (w: 1-12 列, h: 行数)
+  // 4. Default grid size (w: 1-12 columns, h: rows)
   defaultSize: { w: 4, h: 3 },
 
-  // 5. 默认配置项
+  // 5. Default config
   defaultConfig() {
     return {
-      greeting: "欢迎使用 Home Pages",
+      greeting: "Welcome to Home Pages",
       showSeconds: true
     };
   },
 
-  // 6. 卡片渲染函数
+  // 6. Card render function
   render(body, ctx) {
     body.empty();
     const container = body.createDiv({ cls: "user-clock-card" });
@@ -55,32 +55,32 @@ module.exports = {
     };
     updateTime();
 
-    // 注册定时器（卡片重绘或组件卸载时会自动注销，防止内存泄漏）
+    // Register an interval (cleared automatically on redraw or unload, so nothing leaks)
     ctx.registerInterval(updateTime, 1000);
 
-    // 在标题栏右上角加一个操作按钮（点击随机更换问候语）
-    ctx.addHeaderAction("sparkles", "刷新问候", () => {
-      const greetings = ["今天也要元气满满！", "保持专注，创造价值", "千里之行，始于足下", "享受当下的宁静与思考"];
+    // Add a title-bar button (click for a random new greeting)
+    ctx.addHeaderAction("sparkles", "New greeting", () => {
+      const greetings = ["Have a good one!", "Stay focused, make something", "One step at a time", "Enjoy the quiet"];
       const next = greetings[Math.floor(Math.random() * greetings.length)];
       void ctx.saveConfig({ greeting: next });
       ctx.rerender();
     });
   },
 
-  // 7. 卡片右上角齿轮设置面板（可选）
+  // 7. Settings panel behind the card's gear (optional)
   renderSettings(container, ctx) {
     const { Setting } = obsidian;
 
     new Setting(container)
-      .setName("问候语")
-      .setDesc("卡片上方显示的文本")
+      .setName("Greeting")
+      .setDesc("Text shown at the top of the card")
       .addText((text) =>
         text.setValue(ctx.config.greeting).onChange((val) => ctx.update({ greeting: val }))
       );
 
     new Setting(container)
-      .setName("显示秒数")
-      .setDesc("是否在时钟末尾显示秒数")
+      .setName("Show seconds")
+      .setDesc("Show seconds at the end of the clock")
       .addToggle((toggle) =>
         toggle.setValue(ctx.config.showSeconds).onChange((val) => ctx.update({ showSeconds: val }))
       );
@@ -88,7 +88,7 @@ module.exports = {
 };
 `;
 
-/** 执行并验证一个用户组件脚本，返回标准的 WidgetDefinition */
+/** Run and validate a user widget script, returning a standard WidgetDefinition */
 export async function evaluateWidgetScript(
   source: string,
   app: App,
@@ -139,18 +139,18 @@ export async function evaluateWidgetScript(
   }
 
   if (!def || typeof def !== "object") {
-    throw new Error("脚本未导出有效的组件对象（需 module.exports = { ... } 或 return { ... }）");
+    throw new Error("The script didn't export a valid widget object (needs module.exports = { ... } or return { ... })");
   }
 
   const raw = def as Record<string, unknown>;
   if (!isWidgetKind(raw.kind)) {
-    throw new Error("组件缺少有效的 kind 字段（非空字符串，如 \"my-widget\"）");
+    throw new Error("The widget is missing a valid kind (a non-empty string, e.g. \"my-widget\")");
   }
   if (typeof raw.name !== "string" || !raw.name.trim()) {
-    throw new Error("组件缺少 name 显示名称");
+    throw new Error("The widget is missing a name");
   }
   if (typeof raw.render !== "function") {
-    throw new Error("组件缺少 render(body, ctx) 渲染函数");
+    throw new Error("The widget is missing a render(body, ctx) function");
   }
 
   const validated: WidgetDefinition<Record<string, unknown>> = {
@@ -250,7 +250,7 @@ export class CustomWidgetManager {
     };
     scan(folder);
 
-    // 清理已在磁盘上被删除的旧文件注册
+    // Drop registrations for files deleted from disk
     for (const [path, entry] of [...this.registeredByFile.entries()]) {
       if (!currentJsFiles.has(path)) {
         entry.unregister();
@@ -260,22 +260,22 @@ export class CustomWidgetManager {
 
     let loadedCount = 0;
     for (const file of filesToLoad) {
-      // 批量扫描（启动、改目录、手动重扫）只登记，不自动加卡片：已有脚本可能很多，也可能是用户故意没放上首页的。
+      // Bulk scans (startup, folder change, manual rescan) only register, without adding cards: there may be many scripts, some left off the homepage on purpose.
       const ok = await this.loadFile(file, false, false);
       if (ok) loadedCount += 1;
     }
     await this.markSeen([...this.registeredByFile.values()].map((entry) => entry.kind));
 
     if (!silent && loadedCount > 0) {
-      new Notice(`Home Pages: 已成功加载 ${loadedCount} 个自定义组件`);
+      new Notice(`Home Pages: loaded ${loadedCount} custom widgets`);
     }
 
     return loadedCount;
   }
 
   /**
-   * autoAdd：脚本第一次加载成功时（新建、粘贴、生成模板）把组件放到当前首页。
-   * 每个 kind 只触发一次，记录在 settings.seenCustomWidgetKinds。
+   * autoAdd: when a script first loads (new, pasted, generated example), put the widget on the current homepage.
+   * Fires once per kind, recorded in settings.seenCustomWidgetKinds.
    */
   async loadFile(file: TFile, notify = false, autoAdd = true): Promise<boolean> {
     if (file.extension.toLowerCase() !== "js") return false;
@@ -284,11 +284,11 @@ export class CustomWidgetManager {
     try {
       source = await this.plugin.app.vault.read(file);
     } catch (err) {
-      console.error(`Home Pages: 读取自定义组件脚本失败 [${file.path}]`, err);
+      console.error(`Home Pages: failed to read custom widget script [${file.path}]`, err);
       return false;
     }
 
-    // 先注销该文件先前的注册
+    // First unregister this file's previous registration
     const previous = this.registeredByFile.get(file.path);
     if (previous) {
       previous.unregister();
@@ -312,28 +312,28 @@ export class CustomWidgetManager {
         const seen = this.seenKinds();
         const isNew = !seen.includes(def.kind);
         added = this.autoAddOnce(def.kind);
-        // 关闭了自动加入时也登记，之后再打开开关不会把旧脚本一股脑加进来。
+        // Record it even when auto-add is off, so turning it on later doesn't dump old scripts onto the page.
         if (isNew && !seen.includes(def.kind)) seen.push(def.kind);
         if (isNew) await this.plugin.saveSettings();
       }
       if (added) {
         this.plugin.refreshViews();
-        new Notice(`已加入首页：${def.name}`);
+        new Notice(`Added to homepage: ${def.name}`);
       } else if (notify) {
-        new Notice(`已重新加载自定义组件：${def.name}`);
+        new Notice(`Reloaded custom widget: ${def.name}`);
       }
       return true;
     } catch (error) {
-      console.error(`Home Pages: 加载自定义组件失败 [${file.path}]`, error);
+      console.error(`Home Pages: failed to load custom widget [${file.path}]`, error);
       const msg = error instanceof Error ? error.message : String(error);
-      new Notice(`加载自定义组件失败: ${file.name}\n${msg}`);
+      new Notice(`Failed to load custom widget: ${file.name}\n${msg}`);
       return false;
     }
   }
 
   /**
-   * 同步完成“判断 + 登记 + 放卡片”，这样 vault 的 create 事件和调用方各自触发的两次加载
-   * 不会各放一张卡片。只改内存，由调用方保存。返回是否新放了卡片。
+   * Do the check + record + place-card step synchronously, so the vault create event and the caller each triggering a load
+   * don't each place a card. Memory only; the caller saves. Returns whether a card was placed.
    */
   private autoAddOnce(kind: string): boolean {
     const settings = this.plugin.settings;
@@ -364,7 +364,7 @@ export class CustomWidgetManager {
     this.registeredByFile.delete(filePath);
     this.plugin.refreshViews({ kind: existing.kind });
     if (notify) {
-      new Notice(`已移除自定义组件：${existing.kind}`);
+      new Notice(`Removed custom widget: ${existing.kind}`);
     }
   }
 
@@ -434,7 +434,7 @@ export class CustomWidgetManager {
 
     if (!filePath) return false;
 
-    // 1. 如果需要移除页面卡片实例
+    // 1. Remove the cards from pages if requested
     if (options.removeInstances && kind) {
       for (const page of this.plugin.settings.pages) {
         page.widgets = page.widgets.filter((w) => w.kind !== kind);
@@ -442,17 +442,17 @@ export class CustomWidgetManager {
       await this.plugin.saveSettings();
     }
 
-    // 2. 移至回收站
+    // 2. Move to trash
     const file = this.plugin.app.vault.getAbstractFileByPath(filePath);
     if (file instanceof TFile) {
       try {
         await this.plugin.app.fileManager.trashFile(file);
       } catch (err) {
-        console.error("Home Pages: 移动组件脚本至回收站失败", err);
+        console.error("Home Pages: failed to move the widget script to trash", err);
       }
     }
 
-    // 3. 注销并刷新
+    // 3. Unregister and refresh
     this.unloadFile(filePath, false);
     this.plugin.refreshViews();
     return true;
@@ -475,7 +475,7 @@ export class CustomWidgetManager {
       }
     }
     if (!info) {
-      new Notice("未找到指定的自定义组件");
+      new Notice("Custom widget not found");
       return;
     }
 
@@ -495,7 +495,7 @@ export class CustomWidgetManager {
       async ({ removeInstances }) => {
         if (info) {
           await this.deleteWidget(info.filePath, { removeInstances });
-          new Notice(`已删除自定义组件：${info.name}`);
+          new Notice(`Deleted custom widget: ${info.name}`);
           onDeleted?.();
         }
       }
@@ -565,8 +565,8 @@ export class CustomWidgetManager {
       try {
         await vault.createFolder(folderPath);
       } catch (err) {
-        console.error("Home Pages: 创建自定义组件目录失败", err);
-        new Notice(`创建目录失败：${folderPath}`);
+        console.error("Home Pages: failed to create the custom widget folder", err);
+        new Notice(`Couldn't create folder: ${folderPath}`);
         return null;
       }
     }
@@ -582,20 +582,20 @@ export class CustomWidgetManager {
 
     try {
       const createdFile = await vault.create(targetPath, DEMO_WIDGET_TEMPLATE);
-      new Notice(`已创建示例组件：${targetPath}`);
+      new Notice(`Created example widget: ${targetPath}`);
       await this.loadFile(createdFile, true);
       const leaf = this.plugin.app.workspace.getLeaf(false);
       await leaf.openFile(createdFile);
       return createdFile;
     } catch (err) {
-      console.error("Home Pages: 创建示例组件文件失败", err);
-      new Notice(`创建示例文件失败：${targetPath}`);
+      console.error("Home Pages: failed to create the example widget file", err);
+      new Notice(`Couldn't create the example file: ${targetPath}`);
       return null;
     }
   }
 }
 
-/** 粘贴代码注册自定义组件的模态框 */
+/** Dialog for registering a custom widget from pasted code */
 export class PasteWidgetModal extends Modal {
   private code = "";
 
@@ -609,17 +609,17 @@ export class PasteWidgetModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("hp-modal");
-    this.titleEl.setText("粘贴代码注册自定义组件");
+    this.titleEl.setText("New custom widget from pasted code");
     this.contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "将符合规范的组件 JavaScript 代码粘贴至下方输入框。点击确定后将自动校验语法、保存为脚本文件并即时生效。"
+      text: "Paste widget JavaScript below. On confirm, the syntax is checked, the code is saved as a script file and takes effect right away."
     });
 
     const errorEl = this.contentEl.createDiv({ cls: "hp-paste-error is-hidden" });
 
     const textarea = this.contentEl.createEl("textarea", {
       cls: "hp-json-area",
-      attr: { placeholder: "在此粘贴 module.exports = { kind: 'my-widget', ... } 代码...", rows: "16" }
+      attr: { placeholder: "Paste module.exports = { kind: 'my-widget', ... } here...", rows: "16" }
     });
     textarea.addEventListener("input", () => {
       this.code = textarea.value;
@@ -627,9 +627,9 @@ export class PasteWidgetModal extends Modal {
     });
 
     new Setting(this.contentEl)
-      .addButton((button) => button.setButtonText("取消").onClick(() => this.close()))
+      .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
       .addButton((button) =>
-        button.setButtonText("校验并注册").setCta().onClick(async () => {
+        button.setButtonText("Check and register").setCta().onClick(async () => {
           const source = this.code.trim();
           if (!source) return;
           try {
@@ -648,8 +648,8 @@ export class PasteWidgetModal extends Modal {
               try {
                 await vault.createFolder(folderPath);
               } catch (err) {
-                console.error("Home Pages: 创建自定义组件目录失败", err);
-                errorEl.setText(`创建目录失败：${folderPath}`);
+                console.error("Home Pages: failed to create the custom widget folder", err);
+                errorEl.setText(`Couldn't create folder: ${folderPath}`);
                 errorEl.removeClass("is-hidden");
                 return;
               }
@@ -670,7 +670,7 @@ export class PasteWidgetModal extends Modal {
             this.close();
             this.onCreated?.(def.kind);
           } catch (err) {
-            errorEl.setText(`校验失败：${err instanceof Error ? err.message : String(err)}`);
+            errorEl.setText(`Check failed: ${err instanceof Error ? err.message : String(err)}`);
             errorEl.removeClass("is-hidden");
           }
         })
@@ -691,7 +691,7 @@ export interface DeleteWidgetOptions {
   instancesCount: number;
 }
 
-/** 删除自定义组件的确认弹窗 */
+/** Confirmation dialog for deleting a custom widget */
 export class DeleteCustomWidgetModal extends Modal {
   private removeInstances = false;
 
@@ -705,20 +705,20 @@ export class DeleteCustomWidgetModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("hp-modal");
-    this.titleEl.setText(`删除自定义组件：${this.info.name}`);
+    this.titleEl.setText(`Delete custom widget: ${this.info.name}`);
 
     this.contentEl.createEl("p", {
-      text: `确定要删除自定义组件「${this.info.name}」(${this.info.kind}) 吗？`
+      text: `Delete the custom widget "${this.info.name}" (${this.info.kind})?`
     });
 
     const meta = this.contentEl.createDiv({ cls: "hp-delete-meta" });
-    meta.createDiv({ text: `脚本文件：${this.info.filePath}` });
-    meta.createDiv({ text: "此操作会将对应的 .js 脚本文件移至回收站，并注销该组件。" });
+    meta.createDiv({ text: `Script file: ${this.info.filePath}` });
+    meta.createDiv({ text: "This moves the .js script file to the trash and unregisters the widget." });
 
     if (this.info.instancesCount > 0) {
       new Setting(this.contentEl)
-        .setName("同时从所有首页布局中移除该组件卡片")
-        .setDesc(`当前共有 ${this.info.instancesCount} 处页面正在使用此组件。如果不勾选，卡片将保留并显示为「等待插件」占位卡片。`)
+        .setName("Also remove its cards from every homepage")
+        .setDesc(`${this.info.instancesCount} places currently use this widget. If unchecked, the cards stay as "Waiting for plugin" placeholders.`)
         .addToggle((toggle) =>
           toggle.setValue(this.removeInstances).onChange((val) => {
             this.removeInstances = val;
@@ -727,10 +727,10 @@ export class DeleteCustomWidgetModal extends Modal {
     }
 
     new Setting(this.contentEl)
-      .addButton((button) => button.setButtonText("取消").onClick(() => this.close()))
+      .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
       .addButton((button) =>
         button
-          .setButtonText("移至回收站并删除")
+          .setButtonText("Move to trash and delete")
           .setWarning()
           .onClick(async () => {
             this.close();
@@ -744,7 +744,7 @@ export class DeleteCustomWidgetModal extends Modal {
   }
 }
 
-/** 命令面板选择自定义组件进行删除的模糊搜索弹窗 */
+/** Fuzzy picker (command palette) for choosing a custom widget to delete */
 export class DeleteCustomWidgetSuggestModal extends FuzzySuggestModal<CustomWidgetInfo> {
   constructor(
     app: App,
@@ -752,7 +752,7 @@ export class DeleteCustomWidgetSuggestModal extends FuzzySuggestModal<CustomWidg
     private readonly onChoose: (item: CustomWidgetInfo) => void
   ) {
     super(app);
-    this.setPlaceholder("选择要删除的自定义组件...");
+    this.setPlaceholder("Choose a custom widget to delete...");
   }
 
   getItems(): CustomWidgetInfo[] {

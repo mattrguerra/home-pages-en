@@ -1,12 +1,12 @@
-// 把构建产物复制到本地库的插件目录：
-//   HOME_PAGES_DEV_PLUGIN_DIR="<vault>/.obsidian/plugins/home-pages" npm run deploy
+// Copy the build output into a local vault's plugin folder:
+//   HOME_PAGES_DEV_PLUGIN_DIR="<vault>/.obsidian/plugins/home-pages-en" npm run deploy
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { isAbsolute, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const targetInput = process.env.HOME_PAGES_DEV_PLUGIN_DIR?.trim();
-if (!targetInput) throw new Error("HOME_PAGES_DEV_PLUGIN_DIR must point to <vault>/.obsidian/plugins/home-pages");
+if (!targetInput) throw new Error("HOME_PAGES_DEV_PLUGIN_DIR must point to <vault>/.obsidian/plugins/home-pages-en");
 const target = resolve(targetInput);
 if (!isAbsolute(target) || target === parse(target).root || target === root) {
   throw new Error(`Refusing unsafe plugin deployment target: ${target}`);

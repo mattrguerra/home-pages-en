@@ -3,12 +3,12 @@ import { AbstractInputSuggest, App, TAbstractFile, TFile, TFolder } from "obsidi
 export type PathSuggestOptions = {
   files?: boolean;
   folders?: boolean;
-  /** 只列出这些扩展名（小写，不带点）；留空=所有文件。 */
+  /** Only list these extensions (lowercase, no dot); empty = all files. */
   extensions?: string[];
   onSelect?: (path: string) => void;
 };
 
-/** 输入框的库内路径联想：支持文件 / 文件夹 / 按扩展名过滤。 */
+/** Vault path suggestions for a text input: files / folders / filter by extension. */
 export class PathSuggest extends AbstractInputSuggest<TAbstractFile> {
   constructor(app: App, private readonly inputEl: HTMLInputElement, private readonly options: PathSuggestOptions = {}) {
     super(app, inputEl);
@@ -56,7 +56,7 @@ function matches(path: string, query: string): boolean {
   if (!query) return true;
   const lower = path.toLowerCase();
   let index = 0;
-  // 子序列匹配：输入 "dn" 也能命中 "Daily Notes"。
+  // Subsequence match: typing "dn" also finds "Daily Notes".
   for (const char of query) {
     index = lower.indexOf(char, index);
     if (index < 0) return false;

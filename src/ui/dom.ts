@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
 
-/** 统一的空状态：图标 + 一句话（+ 可选操作按钮）。 */
+/** Shared empty state: icon + one line (+ optional action button). */
 export function renderEmpty(
   container: HTMLElement,
   options: { icon: string; text: string; action?: { label: string; onClick: () => void } }
@@ -15,7 +15,7 @@ export function renderEmpty(
   return empty;
 }
 
-/** 统一的 KPI 磁贴：大数字 + 说明，tone 0-3 轮换配色。 */
+/** Shared KPI tile: big number + caption; tone 0-3 rotates the color. */
 export function renderKpi(
   container: HTMLElement,
   options: { value: string | number; label: string; tone: number; icon?: string; onClick?: () => void; title?: string }

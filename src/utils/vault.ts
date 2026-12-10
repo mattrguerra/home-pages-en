@@ -14,7 +14,7 @@ type ObsidianMoment = (input?: string | Date, format?: string, strict?: boolean)
   toDate(): Date;
 };
 
-/** 打开库内文件；ctrl/cmd 点击或 newLeaf=true 时在新标签页打开。可定位到某一行。 */
+/** Open a vault file; ctrl/cmd-click or newLeaf=true opens a new tab. Can jump to a line. */
 export async function openPath(
   app: App,
   path: string,
@@ -26,7 +26,7 @@ export async function openPath(
     return;
   }
   if (!(target instanceof TFile)) {
-    new Notice(`文件不存在：${path}`);
+    new Notice(`File not found: ${path}`);
     return;
   }
   const newLeaf = options.newLeaf ?? (options.event ? Keymap.isModEvent(options.event) : false);
@@ -41,7 +41,7 @@ export function revealFolder(app: App, folder: TFolder): void {
     instance.revealInFolder(folder);
     return;
   }
-  new Notice(`文件夹：${folder.path}`);
+  new Notice(`Folder: ${folder.path}`);
 }
 
 export function isInScope(file: TFile, scope: string): boolean {
@@ -83,7 +83,7 @@ export async function ensureFolder(app: App, folder: string): Promise<void> {
   try {
     await app.vault.createFolder(normalized);
   } catch {
-    // 已存在（并发创建）时忽略。
+    // Ignore if it already exists (created concurrently).
   }
 }
 
@@ -111,7 +111,7 @@ function getMoment(): ObsidianMoment | undefined {
   return (window as unknown as { moment?: ObsidianMoment }).moment;
 }
 
-/** 某天日记的“应有”文件名（不含扩展名），跟随核心 Daily Notes 插件的日期格式。 */
+/** The expected file name (no extension) of a day's daily note, following the core Daily Notes date format. */
 export function dailyNoteBasename(app: App, isoDate: string): string {
   const { format } = getDailyNoteSettings(app);
   const moment = getMoment();
@@ -126,7 +126,7 @@ export function findDailyNote(app: App, isoDate: string): TFile | null {
   const expected = normalizePath(folder ? `${folder}/${basename}.md` : `${basename}.md`);
   const direct = app.vault.getAbstractFileByPath(expected);
   if (direct instanceof TFile) return direct;
-  // 兜底：全库找同名笔记（用户把日记挪过文件夹的情况）。
+  // Fallback: search the whole vault for a note with that name (in case daily notes were moved).
   for (const file of app.vault.getMarkdownFiles()) {
     if (file.basename === basename || file.basename === isoDate) return file;
   }

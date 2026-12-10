@@ -1,5 +1,5 @@
 {
-  "name": "home-pages",
+  "name": "home-pages-en",
   "version": "0.3.1",
   "description": "A customizable homepage dashboard plugin for Obsidian featuring banners, recent notes, quick access, countdowns, pomodoro, daily quotes, habit tracking, task kanban, and vault statistics.",
   "main": "main.js",
