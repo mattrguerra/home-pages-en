@@ -1,5 +1,5 @@
 import { Setting, TFile, setIcon } from "obsidian";
-import { clockParts, dateLabel, daysBetweenToday, greetingForHour, greetingIcon, isIsoDate } from "../utils/date";
+import { clockParts, dateLabel, daysBetweenToday, greetingForHour, greetingIcon, isIsoDate, usDate } from "../utils/date";
 import { earliestVaultDay, getTagCount } from "../utils/vault";
 import { WeatherQuery, WeatherSource, WeatherUnits, fetchWeather, isWeatherSource, searchWeatherLocations } from "../utils/weather";
 import { addDateSetting, addPathSetting, addSectionHeading } from "../ui/settingHelpers";
@@ -154,7 +154,7 @@ export const heroWidget: WidgetDefinition<HeroConfig> = {
           : raw === 0
             ? `${label} is today`
             : `${raw} days until ${label}`;
-      addChip(chips, "flag", text, config.target);
+      addChip(chips, "flag", text, usDate(config.target));
     }
     if (chips.childElementCount === 0) chips.remove();
   },

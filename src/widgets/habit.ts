@@ -1,5 +1,5 @@
 import { App, Notice, Setting, TFile, setIcon } from "obsidian";
-import { MONTH_LABELS, buildRecentDays, parseIsoDate, toIsoDate, todayIso } from "../utils/date";
+import { MONTH_LABELS, buildRecentDays, parseIsoDate, toIsoDate, todayIso, usDate } from "../utils/date";
 import { findDailyNote, getOrCreateDailyNote } from "../utils/vault";
 import { addTextareaSetting } from "../ui/settingHelpers";
 import { WidgetContext, WidgetDefinition, normalizeWith, toStringList } from "./types";
@@ -246,7 +246,7 @@ function renderCalendar(
     const level = done <= 0 ? 0 : Math.max(1, Math.min(4, Math.ceil((done / total) * 4)));
     const cell = grid.createDiv({
       cls: `hp-habit-cell level-${level}${day === today ? " is-today" : ""}`,
-      attr: { title: `${day} · ${done}/${total}` }
+      attr: { title: `${usDate(day)} · ${done}/${total}` }
     });
     if (ctx.config.storage === "daily") {
       cell.addEventListener("click", () => void openDaily(ctx, day));
@@ -263,7 +263,7 @@ function renderCalendar(
 function openDayEditor(ctx: WidgetContext<HabitConfig>, date: string, done: Set<string>, anchor: HTMLElement): void {
   document.querySelector(".hp-habit-popover")?.remove();
   const popover = document.body.createDiv({ cls: "hp-habit-popover" });
-  popover.createDiv({ cls: "hp-habit-popover-title", text: date });
+  popover.createDiv({ cls: "hp-habit-popover-title", text: usDate(date) });
   let dirty = false;
   for (const habit of ctx.config.habits) {
     const row = popover.createEl("label", { cls: "hp-habit-popover-row" });

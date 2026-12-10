@@ -66,8 +66,16 @@ export function greetingIcon(greeting: string): string {
   return "sun";
 }
 
+/** US style: "Wed, Dec 9, 2026". */
 export function dateLabel(date: Date): string {
-  return `${toIsoDate(date)} ${WEEKDAY_LABELS[date.getDay()]}`;
+  return `${WEEKDAY_LABELS[date.getDay()]}, ${MONTH_LABELS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
+/** US style for a stored YYYY-MM-DD: "Jan 1, 2027" (or "Dec 9" when withYear is false). Invalid input comes back unchanged. */
+export function usDate(iso: string, withYear = true): string {
+  const date = parseIsoDate(iso);
+  if (!date) return iso;
+  return `${MONTH_LABELS[date.getMonth()]} ${date.getDate()}${withYear ? `, ${date.getFullYear()}` : ""}`;
 }
 
 /** "h:mm" plus "AM"/"PM" (12-hour, the default), or "HH:mm" with an empty suffix (24-hour). */

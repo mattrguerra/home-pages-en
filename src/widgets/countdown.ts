@@ -1,5 +1,5 @@
 import { Setting } from "obsidian";
-import { daysBetweenToday, isIsoDate } from "../utils/date";
+import { daysBetweenToday, isIsoDate, usDate } from "../utils/date";
 import { addDateSetting } from "../ui/settingHelpers";
 import { WidgetDefinition, normalizeWith } from "./types";
 
@@ -33,7 +33,7 @@ export const countdownWidget: WidgetDefinition<CountdownConfig> = {
       wrap.createDiv({ cls: "hp-empty", text: "Click the gear at the top right to set a target date" });
       return;
     }
-    ctx.setSubtitle(config.target);
+    ctx.setSubtitle(usDate(config.target));
     const raw = daysBetweenToday(config.target);
     const overdue = config.mode === "until" && raw < 0;
     wrap.toggleClass("is-overdue", overdue);
@@ -42,7 +42,7 @@ export const countdownWidget: WidgetDefinition<CountdownConfig> = {
     number.createSpan({ cls: "hp-countdown-value", text: String(Math.abs(raw)) });
     number.createSpan({ cls: "hp-countdown-unit", text: "days" });
     const verb = config.mode === "since" ? "since" : overdue ? "overdue by" : raw === 0 ? "today" : "until";
-    wrap.createDiv({ cls: "hp-countdown-label", text: `${verb} · ${config.target}` });
+    wrap.createDiv({ cls: "hp-countdown-label", text: `${verb} · ${usDate(config.target)}` });
     if (config.note.trim()) wrap.createDiv({ cls: "hp-countdown-note", text: config.note.trim() });
   },
 

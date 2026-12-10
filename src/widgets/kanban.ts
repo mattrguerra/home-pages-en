@@ -1,5 +1,5 @@
 import { App, Menu, Notice, Setting, TFile, TFolder, normalizePath, setIcon } from "obsidian";
-import { todayIso } from "../utils/date";
+import { todayIso, usDate } from "../utils/date";
 import { ensureFolder } from "../utils/vault";
 import { addNumberSetting, addPathSetting, addSectionHeading } from "../ui/settingHelpers";
 import { WidgetContext, WidgetDefinition, clampInt, normalizeWith } from "./types";
@@ -284,7 +284,7 @@ function renderCard(list: HTMLElement, ctx: WidgetContext<KanbanConfig>, record:
     const isToday = columnId !== "done" && record.date === today;
     content.createDiv({
       cls: `hp-kanban-meta${overdue ? " is-overdue" : isToday ? " is-today" : ""}`,
-      text: overdue ? `Overdue · ${record.date}` : isToday ? `Today · ${record.date}` : record.date
+      text: overdue ? `Overdue · ${usDate(record.date)}` : isToday ? `Today · ${usDate(record.date)}` : usDate(record.date)
     });
   } else if (!ctx.config.source.trim() || ctx.app.vault.getAbstractFileByPath(ctx.config.source.trim()) instanceof TFolder) {
     content.createDiv({ cls: "hp-kanban-meta", text: record.path.replace(/\.md$/i, "") });
