@@ -4423,18 +4423,21 @@
   font-size: 12.5px;
 }
 
-/* ---- B. 快捷入口（Quicklinks）组件适配 ------------------------------------- */
-/* 窄卡片自适应列数，防止 3~4 列挤压变形 */
+/* ---- B. Quick links: narrow cards cap the column count (never raise it) ---- */
+/* The chosen "Columns per row" wins unless the card is too narrow for it. */
 @container (max-width: 360px) {
   .hp-quicklinks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     padding: 8px;
+  }
+  .hp-quicklinks[data-cols="3"],
+  .hp-quicklinks[data-cols="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @container (max-width: 240px) {
-  .hp-quicklinks {
+  .hp-quicklinks:not([data-cols="1"]) {
     grid-template-columns: 1fr;
   }
 }

@@ -41,6 +41,7 @@ export const quicklinksWidget: WidgetDefinition<QuicklinksConfig> = {
     ctx.setSubtitle(`${config.pins.length} links`);
     const grid = body.createDiv({ cls: "hp-quicklinks" });
     grid.style.setProperty("--hp-cols", String(config.columns));
+    grid.dataset.cols = String(config.columns);
     if (config.pins.length === 0) {
       grid.createDiv({ cls: "hp-empty", text: "Click the gear at the top right to add links" });
       return;
